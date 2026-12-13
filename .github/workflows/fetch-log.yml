@@ -18,55 +18,43 @@ permissions:
   contents: write
   actions: read
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  RID: ${{ inputs.run_id || '49100605020' }}
+  TAG: assets-${{ github.run_id }}
+
 jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
-      - name: pull artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RID: ${{ inputs.run_id || '49100605020' }}
+      - name: locate artifacts
         run: |
-          set -uo pipefail
-          api="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          echo "run $RID in $GITHUB_REPOSITORY"
+          gh run view "$RID" --repo "$GITHUB_REPOSITORY" --json displayTitle,status,conclusion,workflowName || true
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RID/artifacts" \
+            --jq '.artifacts[] | "\(.id) \(.name) \(.size_in_bytes)"' || true
+      - name: download artifacts
+        run: |
           mkdir -p /tmp/out
-          curl -s -H "Authorization: Bearer $GH_TOKEN" "$api/actions/runs/$RID/artifacts" -o /tmp/a.json
-          python3 -c "import json;d=json.load(open('/tmp/a.json'));print(d.get('total_count'));[print(a['id'],a['name'],a['size_in_bytes'],a['archive_download_url']) for a in d.get('artifacts',[])]" | tee /tmp/list.txt
-          while read -r id name size url; do
-            if [ -z "${id:-}" ] || [ "$id" = "0" ]; then continue; fi
-            echo "== $name ($size bytes)"
-            curl -sL -H "Authorization: Bearer $GH_TOKEN" "$url" -o "/tmp/art-$id.zip"
-            if unzip -o -q "/tmp/art-$id.zip" -d "/tmp/out/$id"; then
-              echo "   unzipped"
-            else
-              echo "   unzip failed"
-            fi
-          done < /tmp/list.txt
+          gh run download "$RID" --repo "$GITHUB_REPOSITORY" --dir /tmp/out || echo "download returned non-zero"
           echo "--- files"
-          find /tmp/out -type f -printf '%s %p\n' | sort -n | tail -40
+          find /tmp/out -type f -printf '%s %p\n' | sort -n | tail -40 || true
       - name: publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: assets-${{ github.run_id }}
         run: |
-          set -uo pipefail
           files=()
           while IFS= read -r f; do files+=("$f"); done < <(find /tmp/out -type f -size -1900M 2>/dev/null)
           echo "publishing ${#files[@]} file(s) as $TAG"
-          if [ ${#files[@]} -eq 0 ]; then exit 0; fi
-          rel=$(curl -sf -X POST \
-            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
-            -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"body\":\"artifacts of run $RID\"}")
-          echo "$rel" | head -c 300
-          rid=$(printf '%s' "$rel" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+          if [ ${#files[@]} -eq 0 ]; then echo "nothing to publish"; exit 0; fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" \
+            --notes "artifacts of run $RID" || echo "release create returned non-zero"
+          idx=0
           for f in "${files[@]}"; do
+            idx=$((idx+1))
             n=$(printf '%s' "$f" | sed 's#^/tmp/out/##; s#/#_#g')
+            if [ ${#n} -gt 180 ]; then n="file-$idx"; fi
             echo "-> $n ($(wc -c <"$f") bytes)"
-            code=$(curl -s -o /tmp/up.json -w '%{http_code}' -X POST \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Content-Type: application/octet-stream" \
-              --data-binary "@$f" \
-              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$rid/assets?name=$n")
-            echo "   http $code"
+            gh release upload "$TAG" "$f#artifacts-$TAG/$n" --repo "$GITHUB_REPOSITORY" --clobber \
+              || gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber \
+              || echo "   upload failed"
           done
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"' || true
