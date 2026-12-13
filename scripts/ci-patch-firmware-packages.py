@@ -25,6 +25,7 @@ import sys
 
 PACKAGES = [
     "{uefi}",
+    "{uefi}/Platforms/Xiaomi",
     "{uefi}/Silicon/Qualcomm",
     "{uefi}/Silicon/Silicium",
     "{uefi}/Common/Mu",
