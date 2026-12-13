@@ -2,7 +2,10 @@ name: fetch-log
 
 # Pulls the artifacts of an earlier package run (no host of ours holds a GitHub
 # token) and republishes them as release assets of this public repository, which
-download without authentication.
+# download without authentication.
+#
+# Every step is failable and self-reporting: the release is created first, so even
+# when the pull dies the release exists and carries diag.txt with what happened.
 
 on:
   push:
@@ -27,34 +30,52 @@ jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
-      - name: locate artifacts
+      - name: create release
+        continue-on-error: true
         run: |
-          echo "run $RID in $GITHUB_REPOSITORY"
-          gh run view "$RID" --repo "$GITHUB_REPOSITORY" --json displayTitle,status,conclusion,workflowName || true
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RID/artifacts" \
-            --jq '.artifacts[] | "\(.id) \(.name) \(.size_in_bytes)"' || true
-      - name: download artifacts
-        run: |
-          mkdir -p /tmp/out
-          gh run download "$RID" --repo "$GITHUB_REPOSITORY" --dir /tmp/out || echo "download returned non-zero"
-          echo "--- files"
-          find /tmp/out -type f -printf '%s %p\n' | sort -n | tail -40 || true
-      - name: publish
-        run: |
-          files=()
-          while IFS= read -r f; do files+=("$f"); done < <(find /tmp/out -type f -size -1900M 2>/dev/null)
-          echo "publishing ${#files[@]} file(s) as $TAG"
-          if [ ${#files[@]} -eq 0 ]; then echo "nothing to publish"; exit 0; fi
+          set +e
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" \
-            --notes "artifacts of run $RID" || echo "release create returned non-zero"
+            --notes "artifacts of run $RID" 2>&1 | tee /tmp/diag.txt
+          echo "exit=$?" >> /tmp/diag.txt
+      - name: pull artifacts
+        continue-on-error: true
+        run: |
+          set +e
+          exec >> /tmp/diag.txt 2>&1
+          echo "=== run $RID in $GITHUB_REPOSITORY"
+          gh run view "$RID" --repo "$GITHUB_REPOSITORY" --json status,conclusion,workflowName,createdAt
+          echo "=== artifact list"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RID/artifacts" \
+            --jq '.artifacts[] | "\(.id) \(.name) \(.size_in_bytes) \(.expired)"'
+          echo "=== download"
+          mkdir -p /tmp/out
+          gh run download "$RID" --repo "$GITHUB_REPOSITORY" --dir /tmp/out
+          echo "download exit=$?"
+          echo "=== files"
+          find /tmp/out -type f -printf '%s %p\n' | sort -n | tail -60
+      - name: report
+        continue-on-error: true
+        run: |
+          set +e
+          echo "=== disk" >> /tmp/diag.txt
+          df -h /tmp >> /tmp/diag.txt 2>&1
+          ls -l /tmp/diag.txt
+          gh release upload "$TAG" "/tmp/diag.txt#diag.txt" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "diag upload exit=$?"
+      - name: publish files
+        continue-on-error: true
+        run: |
+          set +e
           idx=0
-          for f in "${files[@]}"; do
+          while IFS= read -r f; do
             idx=$((idx+1))
             n=$(printf '%s' "$f" | sed 's#^/tmp/out/##; s#/#_#g')
             if [ ${#n} -gt 180 ]; then n="file-$idx"; fi
             echo "-> $n ($(wc -c <"$f") bytes)"
             gh release upload "$TAG" "$f#artifacts-$TAG/$n" --repo "$GITHUB_REPOSITORY" --clobber \
-              || gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber \
-              || echo "   upload failed"
-          done
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"' || true
+              || gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "   exit=$?"
+          done < <(find /tmp/out -type f -size -1900M 2>/dev/null)
+      - name: list release
+        continue-on-error: true
+        run: gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'
