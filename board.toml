@@ -54,7 +54,8 @@ source = "device:dts/houji.dts"
 include_dirs = ["soc:dts"]
 
 [package]
-unixnu = "../UniXNU-official"
+unixnu = "../UniXNU"
+uefi_repo = "Kizashi3/uefi-houji"
 
 [package.defconfig]
 "ios-27.0.1-24A446" = "houji_ios27_defconfig"
