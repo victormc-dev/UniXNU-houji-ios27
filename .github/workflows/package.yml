@@ -9,9 +9,12 @@ name: package
 on:
   push:
     branches: [storage]
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
+    paths:
+      - 'board.toml'
+      - 'scripts/**'
+      - 'package/**'
+      - 'drivers/**'
+      - 'Resources/**'
   workflow_dispatch:
     inputs:
       os:
@@ -43,7 +46,7 @@ jobs:
           submodules: recursive
       - uses: actions/checkout@v4
         with:
-          repository: Kizashi3/uefi-houji   # this board's firmware checkout
+          repository: Kizashi3/uefi-houji
           path: uefi-example
           submodules: recursive
       - name: tools
@@ -102,30 +105,30 @@ jobs:
           set -uo pipefail
           shopt -s globstar nullglob
           files=()
-          [ -f "$RUNNER_TEMP/package.log" ] && files+=("$RUNNER_TEMP/package.log")
+          if [ -f "$RUNNER_TEMP/package.log" ]; then files+=("$RUNNER_TEMP/package.log"); fi
           for f in **/boot/boot.img **/payload/payload.img **/kernel/kernel.macho \
                    **/device-tree/hardware.dtb **/package.manifest.json device/logs/*.log; do
-            [ -f "$f" ] && files+=("$f")
+            if [ -f "$f" ]; then files+=("$f"); fi
           done
           echo "publishing ${#files[@]} file(s) to release $TAG"
           printf '%s\n' "${files[@]}"
-          [ ${#files[@]} -eq 0 ] && exit 0
+          if [ ${#files[@]} -eq 0 ]; then exit 0; fi
           api="https://api.github.com/repos/$GITHUB_REPOSITORY"
           rel=$(curl -sf -X POST \
             -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
             "$api/releases" \
             -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"body\":\"workflow run $GITHUB_RUN_ID\"}")
+          echo "$rel" | head -c 300
           id=$(printf '%s' "$rel" | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
-          echo "release id $id"
           for f in "${files[@]}"; do
             n=$(basename "$f" | tr '/' '_')
             echo "-> $n ($(wc -c <"$f") bytes)"
-            curl -sf -X POST \
+            code=$(curl -s -o /tmp/up.json -w '%{http_code}' -X POST \
               -H "Authorization: Bearer $GH_TOKEN" \
               -H "Content-Type: application/octet-stream" \
               --data-binary "@$f" \
-              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$n" \
-              >/dev/null || echo "upload failed: $n"
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=$n")
+            echo "   http $code"
           done
       - name: images
         uses: actions/upload-artifact@v4
