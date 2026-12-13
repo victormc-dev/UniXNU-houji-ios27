@@ -552,7 +552,7 @@ def main() -> int:
     image = board["firmware"]["image"]
     fw_root = device / ".cache/firmware/houji"
     record_path = fw_root / "porting-inputs.json"
-    out_dtb = device / board.get("bootimg", {}).get("dtb", "build/houji/houji.dtb")
+    out_dtb = Path.cwd() / board.get("bootimg", {}).get("dtb", "build/houji/houji.dtb")
 
     if record_path.is_file():
         rec = json.loads(record_path.read_text(encoding="utf-8"))

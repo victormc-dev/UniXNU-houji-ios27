@@ -301,7 +301,7 @@ packed_data_ramdisk = true
 persistent_data = true
 
 [bootimg]
-dt b = "build/houji/houji.dtb"
+dtb = "build/houji/houji.dtb"
 
 [bootimg.image]
 base = 0x80000000
