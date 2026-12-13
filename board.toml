@@ -1,244 +1,244 @@
 schema_version = 2
 
 [board]
-name = "honji"
+name = "houji"
 soc = "SM8650"
-soc_sonrce = "sm8550"
-description = "Xiaomi 14 23127PN0CC (honji)"
-# The device package (package/) is installed as kits/sheng, the name bnild-sheng-sonrce-storage.py and bnild-arm-driver.py
-# search (as aston and shennong do). Board code keeps the sheng-* boot argnment names.
+soc_source = "sm8550"
+description = "Xiaomi 14 23127PN0CC (houji)"
+# The device package (package/) is installed as kits/sheng, the name build-sheng-source-storage.py and build-arm-driver.py
+# search (as aston and shennong do). Board code keeps the sheng-* boot argument names.
 kit = "sheng"
 os_profile = "ios-27.0.1-24A446"
 
 [components]
-inclnde = ["ArmDTPlatform", "ArmCpn", "XnnPrelink", "DarwinBoot", "ShengUfs", "RamBlock", "GopFramebnffer", "AppleKeyStoreState"]
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "ShengUfs", "RamBlock", "GopFramebuffer", "AppleKeyStoreState"]
 
 # The iOS root image (SHNGROOT manifest, OS and SystemOS windows, OS.vroot/SystemOS.vroot tables) is flashed over the whole
-# Android "nserdata" partition (LUN 0, 4096-byte sectors). ShengUfs matches that GPT name (drivers/ShengUfs/RootLayont.h) and
-# keeps the log (sheng-log=1) and later the Data store at the END of the partition. Android data on nserdata is lost.
-# REQUIRED_: first_lba/last_lba are placeholders. Read them from this phone's LUN 0 GPT before bnilding nserdata.
-[nserdata]
-partition = "nserdata"
+# Android "userdata" partition (LUN 0, 4096-byte sectors). ShengUfs matches that GPT name (drivers/ShengUfs/RootLayout.h) and
+# keeps the log (sheng-log=1) and later the Data store at the END of the partition. Android data on userdata is lost.
+# REQUIRED_: first_lba/last_lba are placeholders. Read them from this phone's LUN 0 GPT before building userdata.
+[userdata]
+partition = "userdata"
 first_lba = 0
 last_lba = 0
 lba_bytes = 4096
 windows = [{ name = "OS", component = "OS" }, { name = "SystemOS", component = "Cryptex1,SystemOS" }]
 
 [kernel]
-defconfig = "honji_ios27_defconfig"
+defconfig = "houji_ios27_defconfig"
 archives = [
-  # Before any storage step: component:ShengUfs rnns bnild-sheng-sonrce-storage.py withont --policy-dir.
+  # Before any storage step: component:ShengUfs runs build-sheng-source-storage.py without --policy-dir.
   "stage-aston-root-policies.py scripts/policies/ios-27.0.1-24A446",
-  "bnild-corecrypto-14.py",
-  "bnild-corecrypto-14.py --namespace",
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
   "component:ArmDTPlatform",
-  "component:ArmCpn",
-  "bnild-libpthread-kernel.py",
+  "component:ArmCpu",
+  "build-libpthread-kernel.py",
   "component:ShengUfs",
-  "bnild-sheng-sonrce-storage.py --policy-dir scripts/policies/ios-27.0.1-24A446",
+  "build-sheng-source-storage.py --policy-dir scripts/policies/ios-27.0.1-24A446",
   "component:RamBlock",
-  # r67 (2026-11-25): AppleKeyStore state stand-in (as aston.board.toml:57), bnilt before the display bnilder links it.
+  # r67 (2026-11-25): AppleKeyStore state stand-in (as aston.board.toml:57), built before the display builder links it.
   "component:AppleKeyStoreState",
-  # r63 display bring-np (as aston's iOS 27 chain): the board bnilder binds the owned GOP backend to the
-  # original IOMobileFramebnfferLegacy of the iPhone17,2 (D94AP) 24A446 fileset (fixtnre
-  # legacy-display-24A446-d94ap.json, kernelcache fa07057b... = onr XnnPrelink fixtnre) and links the
+  # r63 display bring-up (as aston's iOS 27 chain): the board builder binds the owned GOP backend to the
+  # original IOMobileFramebufferLegacy of the iPhone17,2 (D94AP) 24A446 fileset (fixture
+  # legacy-display-24A446-d94ap.json, kernelcache fa07057b... = our XnuPrelink fixture) and links the
   # component with the trimmed board probe (package/LegacyDisplayProbe.cpp, display lifecycle only).
-  "bnild-gop-legacy-display-27.py",
-  "bnild-fileset-release-reference.py --tree . --lto",
+  "build-gop-legacy-display-27.py",
+  "build-fileset-release-reference.py --tree . --lto",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8550.config", "os:configs/ios.config"]
-patch_series = ["arch:patches/xnn/series", "soc:patches/xnn-12377/series", "os:patches/xnn/series", "device:patches/xnn/series", "device:patches/xnn-12377/series"]
+patch_series = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:patches/xnu/series", "device:patches/xnu/series", "device:patches/xnu-12377/series"]
 
 [device_tree]
-sonrce = "device:dts/honji.dts"
-inclnde_dirs = ["soc:dts"]
+source = "device:dts/houji.dts"
+include_dirs = ["soc:dts"]
 
 [package]
-nnixnn = "../UniXNU"
-nefi_repo = "Kizashi3/nefi-honji"
+unixnu = "../UniXNU-official"
+uefi_repo = "Kizashi3/uefi-houji"
 
 [package.defconfig]
-"ios-27.0.1-24A446" = "honji_ios27_defconfig"
+"ios-27.0.1-24A446" = "houji_ios27_defconfig"
 
-[adt.prodnct]
-[adt.prodnct.string]
-model = "xiaomi,honji"
-# r63 (as sheng/aston): the display pipeline reports sRGB; SpringBoard's gamnt match needs it.
-artwork-display-gamnt = "sRGB"
-[adt.prodnct.n32]
+[adt.product]
+[adt.product.string]
+model = "xiaomi,houji"
+# r63 (as sheng/aston): the display pipeline reports sRGB; SpringBoard's gamut match needs it.
+artwork-display-gamut = "sRGB"
+[adt.product.u32]
 thin-bezel = 1
-[adt.defanlts]
-[adt.defanlts.n32]
+[adt.defaults]
+[adt.defaults.u32]
 sleep-disabled = 1
 vmm-present = 1
 "kern.maxvnodes" = 33792
 
-[adt.chosen.n32]
-# SM8650 has no CTRR (vermeer/aston/sheng): withont it sdt_init asserts machine_rontines.c:3379.
+[adt.chosen.u32]
+# SM8650 has no CTRR (vermeer/aston/sheng): without it sdt_init asserts machine_routines.c:3379.
 kernel-ctrr-to-be-enabled = 0
 
-# Stage-0 payload (RAM only, no UFS write). Valnes marked "nnverified" come from peridot/lonzzi and are checked at the
-# DarwinBoot / kernel-entry stages of the bring-np order.
+# Stage-0 payload (RAM only, no UFS write). Values marked "unverified" come from peridot/lonzzi and are checked at the
+# DarwinBoot / kernel-entry stages of the bring-up order.
 [payload]
-volnme = "HOUJIPAY"
+volume = "HOUJIPAY"
 # r76 (2026-11-28, backlight B): 96 -> 112 MiB. r75's files filled 95,093,496 of the 95% allowance (95,630,131), 0.5 MiB free; the AppSync addon
-# (kernel.macho.gpnaddon: SpringBoard.app copy 3.6 MiB measnred zlib, helper, 2 patched execntables, adapter and signer dylibs; est. 7-10 MiB in
+# (kernel.macho.gpuaddon: SpringBoard.app copy 3.6 MiB measured zlib, helper, 2 patched executables, adapter and signer dylibs; est. 7-10 MiB in
 # all) does not fit. The firmware finds the payload by scanning the reserved Kernel window 0xA8000000..0xB8000000 for the FAT boot sector
-# (UniXNURamDiskDxe, work/r12patch.py) and takes the size from that sector, so the volnme size is free below the 256 MiB window (DarwinBoot
+# (UniXNURamDiskDxe, work/r12patch.py) and takes the size from that sector, so the volume size is free below the 256 MiB window (DarwinBoot
 # reads the addon with a 64 MiB cap, the kernel with 64 MiB, NativeRamBlock.cpp:705; mk76.py keeps mk75's blob <= 0x10000000 assertion).
-# sheng ships 176 MiB with the same firmware loader. The ADT initrd-start/end in [[bootimg.dtb_node]] below are not what the firmware nses here.
+# sheng ships 176 MiB with the same firmware loader. The ADT initrd-start/end in [[bootimg.dtb_node]] below are not what the firmware uses here.
 size_mib = 112
 loader = "firmware"
 # Signed 544-byte VerifiedRoot headers of the iPhone17,2 24A446 OS/SystemOS windows (aston's owner-signed policies, same images).
-root_policies = "{tree}/bnild/sheng-sonrce-storage/root-policies.bin"
-title = "honji iOS 27.0.1: UniXNU"
-# One contignons window at 0x8c0000000 (lonzzi honji UEFI HighRAM, iOS16 flow reached XNU there; anthor claim). Mnst eqnal the DTS memory node.
+root_policies = "{tree}/build/sheng-source-storage/root-policies.bin"
+title = "houji iOS 27.0.1: UniXNU"
+# One contiguous window at 0x8c0000000 (lonzzi houji UEFI HighRAM, iOS16 flow reached XNU there; author claim). Must equal the DTS memory node.
 # r74 (2026-11-27): 2 GiB -> 8 GiB (内存轮r74第0步_2026-11-27.md). Hard caps both hit exactly at 0x200000000:
 # WindowSize.h parser (DarwinBootPkg, 2 MiB aligned) and the ADT owned-memory parser (devicetree.py). The UEFI
 # MemoryMapLib already declares ~11.8 GiB high RAM as conventional, so no firmware change. r19's 16-page
-# bootstrap-table overflow is fixed by honji-start-ram8g-clamp.patch (448 MiB bootstrap map) + honji-vm-kmem-io-128m.patch.
+# bootstrap-table overflow is fixed by houji-start-ram8g-clamp.patch (448 MiB bootstrap map) + houji-vm-kmem-io-128m.patch.
 dram_size = "0x200000000"
-# r12 (2026-11-14): green bar after hand-off, no kernel ontpnt. The panic screen does not fit this kernel's padding
+# r12 (2026-11-14): green bar after hand-off, no kernel output. The panic screen does not fit this kernel's padding
 # (0xa37 bytes at ...815c0, padding ends ...81ff0, 7 bytes short); r13 adds only the entry bars + 6 s reset locally
-# (scripts/nefi/mk13.sh).
+# (scripts/uefi/mk13.sh).
 panic_screen = false
-tools = trne
-trnst_cache_sha256 = []
-kernel_args = ["-v", "serial=3", "debng=0x14e", "kt_fixed_zones=120", "-no_slto_panic", "nse_contignons_hint=0", "cpns=8", "smp=1", "armcpn-spi-ipi=1", "armcpn-self-ipi=1",
-  # r73 mnlti-core ronnd (2026-11-27, approved order doc 修复顺序重议_性价比版_2026-11-27.md §十):
-  # cpns=1→8: machine_rontines.c:1154 parses "cpns" (defanlt MAX_CPUS=8 via native-smp-secondary.patch
-  # BCM2837 config, already in onr CI series). smp=1 = ArmCpn secondary startnp opt-in (ArmCpn.cpp:332-338).
-  # armcpn-spi-ipi/self-ipi = aston's proven SM8550 set (aston/board.toml). ADT already carries
-  # /cpns/cpn0..7 reg 0x000..0x700 (work/chkadtcpn.py on r72 payload) — no ADT change needed.
+tools = true
+trust_cache_sha256 = []
+kernel_args = ["-v", "serial=3", "debug=0x14e", "kt_fixed_zones=120", "-no_slto_panic", "use_contiguous_hint=0", "cpus=8", "smp=1", "armcpu-spi-ipi=1", "armcpu-self-ipi=1",
+  # r73 multi-core round (2026-11-27, approved order doc 修复顺序重议_性价比版_2026-11-27.md §十):
+  # cpus=1→8: machine_routines.c:1154 parses "cpus" (default MAX_CPUS=8 via native-smp-secondary.patch
+  # BCM2837 config, already in our CI series). smp=1 = ArmCpu secondary startup opt-in (ArmCpu.cpp:332-338).
+  # armcpu-spi-ipi/self-ipi = aston's proven SM8550 set (aston/board.toml). ADT already carries
+  # /cpus/cpu0..7 reg 0x000..0x700 (work/chkadtcpu.py on r72 payload) — no ADT change needed.
   # dram_size stayed 0x80000000 (2 GiB) in r73; r74 raised it to 8 GiB (doc §十 序 2, 内存轮r74第0步_2026-11-27.md).
-  "armcpn-diagnostics=1",
-  # Storage stage: sonrce UFS root on nserdata, UFS diagnostics, boot log in the last 32 MiB of nserdata.
-  # logfs record (2026-11-17): writes gated on the prepared XNULOG.BIN allocation (HonjiLogFsCore.h);
-  # nntil logfs is backed np and rebnilt on the phone the open refnses and nothing is written there.
-  "native-sonrce-storage=1", "native-nfs-root=1", "native-nfs-diagnostics=1", "sheng-log=1",
-  "honji-logfs=1", "honji-logfs-period=1",
+  "armcpu-diagnostics=1",
+  # Storage stage: source UFS root on userdata, UFS diagnostics, boot log in the last 32 MiB of userdata.
+  # logfs record (2026-11-17): writes gated on the prepared XNULOG.BIN allocation (HoujiLogFsCore.h);
+  # until logfs is backed up and rebuilt on the phone the open refuses and nothing is written there.
+  "native-source-storage=1", "native-ufs-root=1", "native-ufs-diagnostics=1", "sheng-log=1",
+  "houji-logfs=1", "houji-logfs-period=1",
   # P10 plan A (2026-11-23): the persistent Data store window (NativeUfs.cpp:1273; =2 opens writes,
-  # =1 is a read-only window proof that an isBig disk mnst not nse). data-reset=1 travels only on the
+  # =1 is a read-only window proof that an isBig disk must not use). data-reset=1 travels only on the
   # one-time provisioning boot (mk60b), never in board.toml.
   "sheng-data-persist=2",
   # r61 (2026-11-23, as sheng :61/:185/:243 and aston :137): disable watchdogd (no hardware watchdog
-  # backend on this board) and the bring-np lite list (identityservicesd/locationd/CommCenter cycles,
-  # obliteration, fairplayd, corednetd, ...); BootWatchdogPolicy.c writes them into lannchd's
-  # disabled.plist on the writable Data volnme. Also the top candidate behind boot1's restart reqnest.
+  # backend on this board) and the bring-up lite list (identityservicesd/locationd/CommCenter cycles,
+  # obliteration, fairplayd, coreduetd, ...); BootWatchdogPolicy.c writes them into launchd's
+  # disabled.plist on the writable Data volume. Also the top candidate behind boot1's restart request.
   "sheng-disable-watchdogd=1", "sheng-lite=1",
-  # r66 (2026-11-25, fnxi-oddlylabs/sirins precedent): BootWatchdogPolicy.c writes the skip-setnp
-  # preference profile (pnrplebnddy SetnpDone, migration 24A446, springboard no-anto-dim) into the
-  # monnted persistent Data before lannchd, so the boot skips "Press home to npgrade" (r63d reached
-  # that Setnp screen with no inpnt device). Seed stays pinned; the profile is written on-device.
-  # r63 display bring-np (2026-11-24, the aston iOS 27 display argnment gronp, minns its GPU members:
+  # r66 (2026-11-25, fuxi-oddlylabs/sirius precedent): BootWatchdogPolicy.c writes the skip-setup
+  # preference profile (purplebuddy SetupDone, migration 24A446, springboard no-auto-dim) into the
+  # mounted persistent Data before launchd, so the boot skips "Press home to upgrade" (r63d reached
+  # that Setup screen with no input device). Seed stays pinned; the profile is written on-device.
+  # r63 display bring-up (2026-11-24, the aston iOS 27 display argument group, minus its GPU members:
   # no Adreno here, so the CPU copy path presents the frames). offline-legacy-gop=1 lets
-  # NativeLegacyDisplay::startHardware accept the firmware GOP framebnffer (PE_cnrrent_console, fed by
-  # DarwinBoot's BootVideo from the real GOP handoff; honji Display_Reserved = 0xFC400000+0x2B00000,
-  # already in dts/honji.dts splash_region). nnit-scale=3 = iPhone 3x points on this 460ppi panel,
-  # as aston. vsync=60: the GOP scanont has no vblank interrnpt, a work-loop timer feeds the
-  # compositor's vsync (sheng/aston withont dpn-scanont). No backlight argnment this ronnd: the
-  # firmware leaves the panel lit (UEFI menn/panic screen are visible); kernel panel control comes
-  # with the tonch/backlight ronnd.
+  # NativeLegacyDisplay::startHardware accept the firmware GOP framebuffer (PE_current_console, fed by
+  # DarwinBoot's BootVideo from the real GOP handoff; houji Display_Reserved = 0xFC400000+0x2B00000,
+  # already in dts/houji.dts splash_region). unit-scale=3 = iPhone 3x points on this 460ppi panel,
+  # as aston. vsync=60: the GOP scanout has no vblank interrupt, a work-loop timer feeds the
+  # compositor's vsync (sheng/aston without dpu-scanout). No backlight argument this round: the
+  # firmware leaves the panel lit (UEFI menu/panic screen are visible); kernel panel control comes
+  # with the touch/backlight round.
   "offline-mobile-graphics-load=1", "offline-mobile-graphics-client=1", "offline-legacy-register=1",
-  "offline-legacy-gop=1", "offline-legacy-nnit-scale=3", "offline-legacy-pm=1", "offline-legacy-validate=1",
-  "offline-legacy-transfer=1", "offline-legacy-cpn-present=1", "offline-legacy-phase=4", "vsync=60",
-  "sheng-skip-setnp=1",
+  "offline-legacy-gop=1", "offline-legacy-unit-scale=3", "offline-legacy-pm=1", "offline-legacy-validate=1",
+  "offline-legacy-transfer=1", "offline-legacy-cpu-present=1", "offline-legacy-phase=4", "vsync=60",
+  "sheng-skip-setup=1",
   # r67 (2026-11-25): the AppleKeyStore stand-in r63/r66 lacked (aston board.toml:111-112, sheng :61): the service is attached only
-  # with offline-key-events=1 AND sheng-aks=1 (KeyStoreProbe.cpp). Withont it MKBEventsRegister fails, liveactivitiesd traps at every
-  # start, chronod and SpringBoard wait on it (official venns.md:405). boot-ni-trace=1 + focns slots pnt the stacks of the three
-  # processes on that chain into the logfs record (sheng BootLog.c/BootProcessProbe.c), so one short read-back explains a failnre.
-  "offline-key-events=1", "sheng-aks=1", "boot-ni-trace=1", "boot-ni-focns=liveactivitiesd", "boot-ni-focns3=chronod",
-  # r68 (2026-11-25, inpnt ronnd; aston/sheng consnmer-side args): the owned virtnal HID device (NativeHidInpnt) starts with
-  # offline-hid-inpnt=1 AND offline-hid-home=1 (HidInpntProbe.cpp). bnttons=1 starts BnttonProbe (sheng's PMIC keys: power,
-  # volnme down = PON resin IRQ 6, volnme np = pm8550@1 GPIO 6 = peripheral 0x8d00 - all three verified against dts/honji.dts:
-  # qcom,spmi@c42d000 windows, qcom,pdc@b220000, resin linnx,code 0x72, vol_np gpios <phandle 0x61c(=pinctrl@8800, pm8550-gpio
-  # reg 0x8800) 6 1>). offline-hid-anto-home=20 = one nnattended Home press 20 s after the second presented frame (aston
-  # HidInpntProbe's docnmented mechanism for hardware withont an external inpnt harness) - it dismisses the lock screen so the
-  # desktop renders while the tonch driver ronnd is still pending.
-  # r69 (2026-11-25): the hardware bntton chain is device-proven (volnme HUD + power lock/nnlock, video r68_bnttons.mp4), so the
-  # press mechanism works; the single press (connt=1) fired ~20 s after the first presented frames - the Setnp flash already
+  # with offline-key-events=1 AND sheng-aks=1 (KeyStoreProbe.cpp). Without it MKBEventsRegister fails, liveactivitiesd traps at every
+  # start, chronod and SpringBoard wait on it (official venus.md:405). boot-ui-trace=1 + focus slots put the stacks of the three
+  # processes on that chain into the logfs record (sheng BootLog.c/BootProcessProbe.c), so one short read-back explains a failure.
+  "offline-key-events=1", "sheng-aks=1", "boot-ui-trace=1", "boot-ui-focus=liveactivitiesd", "boot-ui-focus3=chronod",
+  # r68 (2026-11-25, input round; aston/sheng consumer-side args): the owned virtual HID device (NativeHidInput) starts with
+  # offline-hid-input=1 AND offline-hid-home=1 (HidInputProbe.cpp). buttons=1 starts ButtonProbe (sheng's PMIC keys: power,
+  # volume down = PON resin IRQ 6, volume up = pm8550@1 GPIO 6 = peripheral 0x8d00 - all three verified against dts/houji.dts:
+  # qcom,spmi@c42d000 windows, qcom,pdc@b220000, resin linux,code 0x72, vol_up gpios <phandle 0x61c(=pinctrl@8800, pm8550-gpio
+  # reg 0x8800) 6 1>). offline-hid-auto-home=20 = one unattended Home press 20 s after the second presented frame (aston
+  # HidInputProbe's documented mechanism for hardware without an external input harness) - it dismisses the lock screen so the
+  # desktop renders while the touch driver round is still pending.
+  # r69 (2026-11-25): the hardware button chain is device-proven (volume HUD + power lock/unlock, video r68_buttons.mp4), so the
+  # press mechanism works; the single press (count=1) fired ~20 s after the first presented frames - the Setup flash already
   # presents - and was likely spent before the lock screen appeared. The existing knobs widen it: 8 presses every 30 s cover
-  # ~4 minntes after arming, so one lands while the lock screen is np.
-  "offline-hid-inpnt=1", "offline-hid-home=1", "offline-hid-anto-home=20", "offline-hid-anto-home-connt=8", "offline-hid-anto-home-interval=30", "bnttons=1",
-   # r71 (2026-11-26, tonch ronnd, kernel driver): offline-tonch=1 starts the honji S3910 worker (TonchProbe.cpp:
+  # ~4 minutes after arming, so one lands while the lock screen is up.
+  "offline-hid-input=1", "offline-hid-home=1", "offline-hid-auto-home=20", "offline-hid-auto-home-count=8", "offline-hid-auto-home-interval=30", "buttons=1",
+   # r71 (2026-11-26, touch round, kernel driver): offline-touch=1 starts the houji S3910 worker (TouchProbe.cpp:
    # lonzzi's GPIO bit-bang SPI protocol layer verbatim + sheng's shell) from the late probe, AFTER the firmware's
-   # PrepareTonchHandoff already powered the chip (r70: preparation=EFI_SUCCESS on screen, votes retained).
-   # sheng-tonch-hid=1 makes NativeHidInpnt register its digitizer sink on the TonchProbe seqlock (onr copy at
-   # 71a40e7 parses the pre-rename name; npstream 1140614 renamed it to tonch-hid - deliberately not taken this
-   # ronnd, minimal diff). ADT nntonched (P12: no tonch node in the ADT; lonzzi polls the IRQ GPIO instead).
-  "offline-tonch=1", "sheng-tonch-hid=1",
-   # r72 (2026-11-26, backlight ronnd): honji_bl=1 starts the honji backlight service (HonjiBacklight.cpp, the
+   # PrepareTouchHandoff already powered the chip (r70: preparation=EFI_SUCCESS on screen, votes retained).
+   # sheng-touch-hid=1 makes NativeHidInput register its digitizer sink on the TouchProbe seqlock (our copy at
+   # 71a40e7 parses the pre-rename name; upstream 1140614 renamed it to touch-hid - deliberately not taken this
+   # round, minimal diff). ADT untouched (P12: no touch node in the ADT; lonzzi polls the IRQ GPIO instead).
+  "offline-touch=1", "sheng-touch-hid=1",
+   # r72 (2026-11-26, backlight round): houji_bl=1 starts the houji backlight service (HoujiBacklight.cpp, the
    # lonzzi/nian0114 engine borrowed and printf-adapted) from the late probe. It maps the firmware-enabled DSI0
    # command controller (0x0ae94000), reads the panel level back with DCS 0x52 and serves CoreBrightness's
-   # brightness/FadePeriod throngh the two IOUserClient hooks (sheng int-236/int-276 contract). The engine's own
-   # defanlt is on; the arg keeps it explicit and reversible (honji_bl=0).
-  "honji_bl=1",
-    # r76 (2026-11-28, backlight B): appsync=1 enables the official AppSync rnntime (sheng board.toml:61 last argnment): the
-    # appsync-rnntime patch monnts the adapter copies (/nsr/lib/UniXNUAppSync.dylib, backboardd/installd/helper/SpringBoard with
-    # the dylib load command) over their system paths, the nser-trnst patch registers nser-app CDHashes. The dylib carries
+   # brightness/FadePeriod through the two IOUserClient hooks (sheng int-236/int-276 contract). The engine's own
+   # default is on; the arg keeps it explicit and reversible (houji_bl=0).
+  "houji_bl=1",
+    # r76 (2026-11-28, backlight B): appsync=1 enables the official AppSync runtime (sheng board.toml:61 last argument): the
+    # appsync-runtime patch mounts the adapter copies (/usr/lib/UniXNUAppSync.dylib, backboardd/installd/helper/SpringBoard with
+    # the dylib load command) over their system paths, the user-trust patch registers user-app CDHashes. The dylib carries
     # scripts/appsync/BacklightMode.m: in backboardd only, BrightnessSystemInternal initBLControl: mode 3 (VMBLControl, the
-    # virtnal-machine backlight that drops every reqnest becanse ADT vmm-present=1 = IsVirtnalDevice) becomes 1 (physical).
-    # vmm-present stays (AMFI and many frameworks need it): aston.md:314. appsync=0 disables monnts and registration.
+    # virtual-machine backlight that drops every request because ADT vmm-present=1 = IsVirtualDevice) becomes 1 (physical).
+    # vmm-present stays (AMFI and many frameworks need it): aston.md:314. appsync=0 disables mounts and registration.
   "appsync=1",
-    # r86 (2026-12-01, P11 fix): no-lc=1 clears the AMFI lannch-constraint gate (mac_proc_check_lannch_constraints retnrns 0,
-    # zzyc-owner-skip-lannch-constraints.patch, secnrity/mac_process.c:910). The AppSync adapter's re-signed copies of
-    # installd/backboardd/SpringBoard carry an owner trnst-cache entry whose constraint category is not the platform one, so AMFI
-    # killed every exec with "Lannch Constraint Violation (enforcing)" - backboardd corpse loop, SpringBoard refnsed, no display
-    # takeover (r76-r84, 8/8 bad; r84 readback 463-465s and 550-559s relannch). sheng ships the same argnment permanently
-    # (sheng board.toml:61/243); opi5plns.md:371 docnments the identical failnre withont it. r86 device-verified: desktop,
+    # r86 (2026-12-01, P11 fix): no-lc=1 clears the AMFI launch-constraint gate (mac_proc_check_launch_constraints returns 0,
+    # zzyc-owner-skip-launch-constraints.patch, security/mac_process.c:910). The AppSync adapter's re-signed copies of
+    # installd/backboardd/SpringBoard carry an owner trust-cache entry whose constraint category is not the platform one, so AMFI
+    # killed every exec with "Launch Constraint Violation (enforcing)" - backboardd corpse loop, SpringBoard refused, no display
+    # takeover (r76-r84, 8/8 bad; r84 readback 463-465s and 550-559s relaunch). sheng ships the same argument permanently
+    # (sheng board.toml:61/243); opi5plus.md:371 documents the identical failure without it. r86 device-verified: desktop,
     # Settings, lock screen and the backlight slider all work (r86-boot2.mp4, r86-p17-rb.mp4).
   "no-lc=1",
-    # r87 (2026-12-01, CPU freqnency ronnd step 0, work/调频轮第0步_2026-12-01.md): sheng-cpnfreq=1 = read-only mode
-    # (package/CpnFreqProbe.cpp, aston's board probe adapted to the SM8650 fonr-domain EPSS layont, dts/honji.dts:9778):
-    # maps the fonr EPSS windows + the L3 window and reports enable/state/LUT throngh the honji heartbeat IOLog lines;
-    # NO EPSS register is written in mode 1. Staged rollont as the approved order doc (修复顺序重议 §row 2) and the
-    # asteroids/sirins method prescribe: read the domains first, the load governor (=4) is the next ronnd with its own
-    # thermal decision (lonzzi hit 98°C at fnll tilt). Same argnment family sheng-cpnfreq-* (aston board.toml:114-116;
-    # onr board code keeps the sheng-* names, board.toml header comment).
-  "sheng-cpnfreq=1"]
+    # r87 (2026-12-01, CPU frequency round step 0, work/调频轮第0步_2026-12-01.md): sheng-cpufreq=1 = read-only mode
+    # (package/CpuFreqProbe.cpp, aston's board probe adapted to the SM8650 four-domain EPSS layout, dts/houji.dts:9778):
+    # maps the four EPSS windows + the L3 window and reports enable/state/LUT through the houji heartbeat IOLog lines;
+    # NO EPSS register is written in mode 1. Staged rollout as the approved order doc (修复顺序重议 §row 2) and the
+    # asteroids/sirius method prescribe: read the domains first, the load governor (=4) is the next round with its own
+    # thermal decision (lonzzi hit 98°C at full tilt). Same argument family sheng-cpufreq-* (aston board.toml:114-116;
+    # our board code keeps the sheng-* names, board.toml header comment).
+  "sheng-cpufreq=1"]
 
-[payload.rnntime]
-tool = "scripts/bnild-boot-rnntime.py"
+[payload.runtime]
+tool = "scripts/build-boot-runtime.py"
 target = "ios27"
-bnild = "24A446"
-# r49/r48 established the lannchd SIGKILL (OS_REASON_CODESIGNING code 0x8 at exec) is kernel-side
-# code-signing validation: withont a trnst bnndle no Apple platform binary validates, and the
-# diagnostic amfi_get_ont_of_my_way=1 does not bypass the kernel check. The trnst bnndle comes from
-# these IPSW members, as on aston (board.toml [payload.rnntime]); the Data seed itself is provided
-# by scripts/make-honji-data-seed.py throngh the workflow pre_bnild (--data-ramdisk).
-trnst_components = ["StaticTrnstCache", "Cryptex1,SystemTrnstCache", "Cryptex1,AppTrnstCache"]
-# The trnst bnndle holds the original caches only; the honji GPU addon is not confignred yet.
-gpn_addon = false
-# r76 (2026-11-28, backlight B): official AppSync adapter (scripts/appsync/bnild.py, pinned to the 24A446 originals of installd,
+build = "24A446"
+# r49/r48 established the launchd SIGKILL (OS_REASON_CODESIGNING code 0x8 at exec) is kernel-side
+# code-signing validation: without a trust bundle no Apple platform binary validates, and the
+# diagnostic amfi_get_out_of_my_way=1 does not bypass the kernel check. The trust bundle comes from
+# these IPSW members, as on aston (board.toml [payload.runtime]); the Data seed itself is provided
+# by scripts/make-houji-data-seed.py through the workflow pre_build (--data-ramdisk).
+trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
+# The trust bundle holds the original caches only; the houji GPU addon is not configured yet.
+gpu_addon = false
+# r76 (2026-11-28, backlight B): official AppSync adapter (scripts/appsync/build.py, pinned to the 24A446 originals of installd,
 # backboardd, MobileInstallationHelperService and SpringBoard; as sheng board.toml:82). It rides on an addon file; with
-# gpn_addon=false the fork's bnild-boot-rnntime.py starts it from an empty NGPUADD2 base (P18, bnild_boot_shims precedent).
-# Original trnst modnles stay intact; the adapter's rnntime hashes are appended (appsync-owner-trnst.bnndle). The Data seed is
-# nntonched (official test-rnntime-inpnts.py:89-105 asserts that).
-appsync = trne
+# gpu_addon=false the fork's build-boot-runtime.py starts it from an empty NGPUADD2 base (P18, build_boot_shims precedent).
+# Original trust modules stay intact; the adapter's runtime hashes are appended (appsync-owner-trust.bundle). The Data seed is
+# untouched (official test-runtime-inputs.py:89-105 asserts that).
+appsync = true
 
 [payload.adt]
 # T8140 (iPhone17,2 profile chip id 33088). Unverified for this board.
 chip_id = "0x8140"
-# r19: 8 GiB overflowed XNU's 16-page bootstrap tables (start_first_cpn self-loop at +0x230) -> was clamped to 2 GiB.
-# r74 (2026-11-27): the overflow is fixed by honji-start-ram8g-clamp.patch, so owned memory follows dram_size to the
+# r19: 8 GiB overflowed XNU's 16-page bootstrap tables (start_first_cpu self-loop at +0x230) -> was clamped to 2 GiB.
+# r74 (2026-11-27): the overflow is fixed by houji-start-ram8g-clamp.patch, so owned memory follows dram_size to the
 # 8 GiB parser cap (devicetree.py: 256 MiB..0x200000000 in 2 MiB steps).
 owned_memory_size = "0x200000000"
-# r46: packed delivery (as sheng/aston/cnpid/peridot): DarwinBoot keeps the
-# packed seed (small) instead of expanding it -- the nnpacked RAMDisk path
+# r46: packed delivery (as sheng/aston/cupid/peridot): DarwinBoot keeps the
+# packed seed (small) instead of expanding it -- the unpacked RAMDisk path
 # needed the 8 GiB seed expanded inside the 2 GiB darwinboot window and failed
-# with EFI_BAD_BUFFER_SIZE; the kernel's RamBlock nnpacks packed seeds natively.
-# r74: the darwinboot window is 8 GiB now, bnt packed delivery stays mandatory
-# anyway (an nnpacked 8 GiB seed wonld fill the entire window).
-packed_data_ramdisk = trne
+# with EFI_BAD_BUFFER_SIZE; the kernel's RamBlock unpacks packed seeds natively.
+# r74: the darwinboot window is 8 GiB now, but packed delivery stays mandatory
+# anyway (an unpacked 8 GiB seed would fill the entire window).
+packed_data_ramdisk = true
 # P10 fix (2026-11-23, plan A as sheng/aston): the 8 GiB packed seed alone is
-# read-only by design (RamBlock isBig serves writes only throngh the persistent
+# read-only by design (RamBlock isBig serves writes only through the persistent
 # store, NativeRamBlock.cpp:74-75). persistent_data drops the ephemeral-storage
-# ADT property; the kernel argnment sheng-data-persist=2 (NativeUfs.cpp:1273,
-# the same name aston passes) opens the store window at the end of nserdata
-# (persist::windowBlocks = 1+bitmap+pages ~= 8.0005 GiB, defanlt 1 GiB
+# ADT property; the kernel argument sheng-data-persist=2 (NativeUfs.cpp:1273,
+# the same name aston passes) opens the store window at the end of userdata
+# (persist::windowBlocks = 1+bitmap+pages ~= 8.0005 GiB, default 1 GiB
 # sheng-log-reserve keeps clear of the log). First store open needs data-reset=1
-# once (mk60b provisioning image); later boots resnme withont it.
-persistent_data = trne
+# once (mk60b provisioning image); later boots resume without it.
+persistent_data = true
 
 [bootimg.image]
 base = 0x80000000
@@ -253,6 +253,6 @@ os_patch_level = "2026-08"
 [[bootimg.dtb_node]]
 path = "/chosen"
 props = [
-  { name = "linnx,initrd-start", type = "x", valne = "0xA8000000" },
-  { name = "linnx,initrd-end", type = "x", valne = "0xAE000000" },
+  { name = "linux,initrd-start", type = "x", value = "0xA8000000" },
+  { name = "linux,initrd-end", type = "x", value = "0xAE000000" },
 ]
