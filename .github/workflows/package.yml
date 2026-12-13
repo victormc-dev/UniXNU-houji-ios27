@@ -7,6 +7,11 @@ name: package
 # them, then delete the run. Run it in a fork of the device repository.
 
 on:
+  push:
+    branches: [storage]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
     inputs:
       os:
@@ -40,11 +45,10 @@ jobs:
         with:
           repository: Kizashi3/uefi-houji   # this board's firmware checkout
           path: uefi-example
-          submodules: recursive   # the firmware volume builds from the checkout's submodules
+          submodules: recursive
       - name: tools
         run: |
           brew install dtc llvm lld cmake mtools erofs-utils blacktop/tap/ipsw
-          # Fail fast, naming the tool, before forty minutes of build.
           ok=1
           for t in clang xcodebuild make git ninja cmake dtc fdtget fdtput aea compression_tool \
                    mformat mcopy fsck.erofs ipsw; do
@@ -63,10 +67,6 @@ jobs:
             exit 1
           fi
       - name: seed grow fallback
-        # The runner's diskutil does not report the attached seed's APFS
-        # container, so seed-data-grow.py stops with "No APFS container found
-        # on the attached seed". scripts/ci-patch-seed-grow.py grows the
-        # container through the physical store instead.
         run: python3 device/scripts/ci-patch-seed-grow.py
       - name: package
         working-directory: device
@@ -78,8 +78,6 @@ jobs:
           bash scripts/package.sh --os ios-27.0.1-24A446 --uefi ../uefi-example --init-data 2>&1 \
             | tee "$RUNNER_TEMP/package.log"
       - name: partial outputs
-        # Keep what the build did manage to produce even when a later step fails:
-        # the payload and the kernel are the expensive part of the run.
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -93,9 +91,9 @@ jobs:
             **/device-tree/hardware.dtb
             **/logs/*.log
       - name: publish release
-        # The fork's owner has no host to hold a GitHub token, so every byte we
-        # need to read afterwards (build log, images) is published as a release
-        # asset: release assets of a public repository download without auth.
+        # No host of ours holds a GitHub token, so the log and the images are
+        # published as release assets: release assets of a public repository
+        # download without authentication.
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
