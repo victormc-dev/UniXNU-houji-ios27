@@ -68,6 +68,21 @@ jobs:
           UNIXNU_UNIQUE_CHIP_ID: ${{ vars.UNIXNU_UNIQUE_CHIP_ID }}
           GITHUB_TOKEN: ${{ github.token }}
         run: bash scripts/package.sh --os ios-27.0.1-24A446 --uefi ../uefi-example --init-data
+      - name: partial outputs
+        # Keep what the build did manage to produce even when a later step fails:
+        # the payload and the kernel are the expensive part of the run.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: partial-${{ inputs.os }}-${{ github.run_id }}
+          retention-days: 3
+          if-no-files-found: warn
+          path: |
+            **/payload/payload.img
+            **/kernel/kernel.macho
+            **/boot/boot.img
+            **/device-tree/hardware.dtb
+            **/logs/*.log
       - name: images
         uses: actions/upload-artifact@v4
         with:
