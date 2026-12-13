@@ -71,6 +71,11 @@ jobs:
           fi
       - name: seed grow fallback
         run: python3 device/scripts/ci-patch-seed-grow.py
+      - name: firmware package paths
+        # houji.dsc includes LanaiPkg / QcomPkg / SiliciumPkg straight away, so
+        # [firmware] packages must carry those roots; without them the EDK II
+        # build stops at error 000E "File/directory not found" on line 38.
+        run: python3 device/scripts/ci-patch-firmware-packages.py device/board.toml
       - name: package
         working-directory: device
         env:
