@@ -63,35 +63,11 @@ jobs:
             exit 1
           fi
       - name: seed grow fallback
-        # seed-data-grow.py looks for the APFS container whose PhysicalStores
-        # device equals the whole disk it attached (disk9). Some diskutil
-        # versions list the physical store as its partition (disk9s1), which
-        # leaves "No APFS container found on the attached seed". Accept a
-        # partition of the attached disk and, if the image holds a single
-        # container, use it; print the APFS layout when neither applies.
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path('UniXNU-official/scripts/seed-data-grow.py')
-          text = path.read_text()
-          old_match = "                if any(s['DeviceIdentifier'] == store for s in entry.get('PhysicalStores', [])):"
-          new_match = ("                if any(s['DeviceIdentifier'].startswith(store)\n"
-                       "                       for s in entry.get('PhysicalStores', [])):")
-          assert old_match in text, 'seed-data-grow.py: container match line changed'
-          text = text.replace(old_match, new_match)
-          old_guard = ("            if not container:\n"
-                       "                sys.exit('No APFS container found on the attached seed')")
-          new_guard = ("            if not container and len(listing['Containers']) == 1:\n"
-                       "                container = listing['Containers'][0]['ContainerReference']\n"
-                       "            if not container:\n"
-                       "                subprocess.run(['diskutil', 'apfs', 'list'], check=False)\n"
-                       "                subprocess.run(['diskutil', 'list'], check=False)\n"
-                       "                sys.exit('No APFS container found on the attached seed')")
-          assert old_guard in text, 'seed-data-grow.py: container guard changed'
-          text = text.replace(old_guard, new_guard)
-          path.write_text(text)
-          print('seed-data-grow.py patched')
-          PY
+        # The runner's diskutil does not report the attached seed's APFS
+        # container, so seed-data-grow.py stops with "No APFS container found
+        # on the attached seed". scripts/ci-patch-seed-grow.py grows the
+        # container through the physical store instead.
+        run: python3 device/scripts/ci-patch-seed-grow.py
       - name: package
         working-directory: device
         env:
