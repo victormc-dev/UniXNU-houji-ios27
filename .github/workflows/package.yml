@@ -33,8 +33,8 @@ jobs:
           submodules: recursive
       - uses: actions/checkout@v4
         with:
-          repository: UniXNU/UniXNU
-          path: UniXNU
+          repository: hannana-26/UniXNU
+          path: UniXNU-official
           submodules: recursive
       - uses: actions/checkout@v4
         with:
@@ -67,7 +67,7 @@ jobs:
         env:
           UNIXNU_UNIQUE_CHIP_ID: ${{ vars.UNIXNU_UNIQUE_CHIP_ID }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash scripts/package.sh --os "${{ inputs.os }}" --uefi ../uefi-example
+        run: bash scripts/package.sh --os ios-27.0.1-24A446 --uefi ../uefi-example
       - name: images
         uses: actions/upload-artifact@v4
         with:
