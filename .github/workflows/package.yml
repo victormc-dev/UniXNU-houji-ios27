@@ -67,7 +67,7 @@ jobs:
         env:
           UNIXNU_UNIQUE_CHIP_ID: ${{ vars.UNIXNU_UNIQUE_CHIP_ID }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash scripts/package.sh --os ios-27.0.1-24A446 --uefi ../uefi-example
+        run: bash scripts/package.sh --os ios-27.0.1-24A446 --uefi ../uefi-example --init-data
       - name: images
         uses: actions/upload-artifact@v4
         with:
