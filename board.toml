@@ -67,6 +67,7 @@ uefi_repo = "Kizashi3/uefi-houji"
 config = "houji"
 dsc = "Platforms/Xiaomi/houjiPkg/houji.dsc"
 fd = "Build/houjiPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+packages = ["{uefi}", "{tree}/package", "{tree}/drivers/DarwinBoot", "{edk2}"]
 preflight = [
   "scripts/download-houji-firmware.py",
   "scripts/extract-houji-firmware.py --delete-archive",
