@@ -201,6 +201,8 @@ kernel_args = ["-v", "serial=3", "debug=0x14e", "kt_fixed_zones=120", "-no_slto_
 tool = "scripts/build-boot-runtime.py"
 target = "ios27"
 build = "24A446"
+# 首次安装（--init-data）：全新 Data 卷容量，64 GiB；后续可用 seed-data-grow.py 扩容。
+data_gib = 64
 # r49/r48 established the launchd SIGKILL (OS_REASON_CODESIGNING code 0x8 at exec) is kernel-side
 # code-signing validation: without a trust bundle no Apple platform binary validates, and the
 # diagnostic amfi_get_out_of_my_way=1 does not bypass the kernel check. The trust bundle comes from
