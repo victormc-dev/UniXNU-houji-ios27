@@ -46,7 +46,7 @@ jobs:
           submodules: recursive
       - uses: actions/checkout@v4
         with:
-          repository: Kizashi3/uefi-houji
+          repository: Kizashi3/uefi-houji   # this board's firmware checkout
           path: uefi-example
           submodules: recursive
       - name: tools
@@ -76,6 +76,10 @@ jobs:
         # [firmware] packages must carry those roots; without them the EDK II
         # build stops at error 000E "File/directory not found" on line 38.
         run: python3 device/scripts/ci-patch-firmware-packages.py device/board.toml
+      - name: fix boot shim image size
+        # BootShim.S sets the ARM64 header image_size (offset 16) to FD_SIZE alone;
+        # bootimg.py requires it to be shim length + FD_SIZE. Patch before the build.
+        run: python3 device/scripts/ci-patch-bootshim.py uefi-example/BootShim/BootShim.S
       - name: package
         working-directory: device
         env:
