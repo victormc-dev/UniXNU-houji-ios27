@@ -2,7 +2,7 @@ name: fetch-log
 
 # Pulls the artifacts of an earlier package run (no host of ours holds a GitHub
 # token) and republishes them as release assets of this public repository, which
-# download without authentication.
+download without authentication.
 
 on:
   push:
@@ -12,7 +12,7 @@ on:
     inputs:
       run_id:
         description: "package run id to pull the artifacts of"
-        default: "49100605020"
+        default: "49106292223"
 
 permissions:
   contents: write
@@ -20,7 +20,7 @@ permissions:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  RID: ${{ inputs.run_id || '49100605020' }}
+  RID: ${{ inputs.run_id || '49106292223' }}
   TAG: assets-${{ github.run_id }}
 
 jobs:
