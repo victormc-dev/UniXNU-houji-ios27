@@ -116,11 +116,16 @@ jobs:
           TAG: ci-${{ github.run_id }}
         run: |
           set -uo pipefail
-          shopt -s globstar nullglob
+          # macOS runner's bash 3.2 has no globstar, so enumerate files with find.
           files=()
           if [ -f "$RUNNER_TEMP/package.log" ]; then files+=("$RUNNER_TEMP/package.log"); fi
-          for f in **/boot/boot.img **/payload/payload.img **/kernel/kernel.macho \
-                   **/device-tree/hardware.dtb **/package.manifest.json device/logs/*.log; do
+          while IFS= read -r f; do
+            [ -n "$f" ] && files+=("$f")
+          done < <(find . -type f \
+            \( -path '*/boot/boot.img' -o -path '*/payload/payload.img' \
+               -o -path '*/kernel/kernel.macho' -o -path '*/device-tree/hardware.dtb' \
+               -o -name 'package.manifest.json' \) 2>/dev/null)
+          for f in device/logs/*.log; do
             if [ -f "$f" ]; then files+=("$f"); fi
           done
           echo "publishing ${#files[@]} file(s) to release $TAG"
