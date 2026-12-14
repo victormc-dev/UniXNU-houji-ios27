@@ -1,1 +1,1 @@
-bump
+trigger: globstar fix (find) applied in .github/workflows/package.yml
