@@ -1,1 +1,1 @@
-trigger: globstar fix (find) applied in .github/workflows/package.yml
+trigger rerun: package workflow with find-based publish release
