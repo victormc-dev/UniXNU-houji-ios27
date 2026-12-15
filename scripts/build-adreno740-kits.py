@@ -25,6 +25,10 @@ from pathlib import Path
 
 from houji_adreno_common import (CHIP_ID, ensure_adreno_cache, firmware_dir,
                                  firmware_files, load_pins)
+# The kernel triple the compile records were produced for (arm64e). Anything assembled here must use it, or the
+# archive mixes arm64 and arm64e objects: CI 49476340518 got "libAdreno740.a will be fat" and then nm could not
+# read a single symbol ("Required kit definitions absent" for all eight).
+from kernel_target import TRIPLE
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build' / 'adreno740'
@@ -90,6 +94,17 @@ def patched_driver(source_root):
     if applied:
         print('driver patches applied: ' + ', '.join(applied))
     return copy
+
+
+def defined_symbols(archive):
+    """The global definitions nm reports, from plain object members or from a thin/fat archive alike."""
+    result = subprocess.run(['xcrun', 'nm', '-g', str(archive)], capture_output=True, text=True)
+    names = set()
+    for raw in result.stdout.splitlines():
+        fields = raw.split()
+        if len(fields) >= 3 and len(fields[-2]) == 1 and fields[-2].isupper():
+            names.add(fields[-1])
+    return names, result.stdout + result.stderr
 
 
 def main():
@@ -172,16 +187,16 @@ def main():
         else:
             print('WARN: gen70900_zap.mbn does not match its pin; linking without a ZAP image')
     (OUT / 'firmware.S').write_text('\n'.join(assembly) + '\n')
-    subprocess.run(['xcrun', 'clang', '-target', 'arm64-apple-ios18.0', '-Wno-incompatible-sysroot', '-c',
+    sdk = subprocess.check_output(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], text=True).strip()
+    subprocess.run(['xcrun', 'clang', '-target', TRIPLE, '-isysroot', sdk, '-Wno-incompatible-sysroot', '-c',
                     str(OUT / 'firmware.S'), '-o', str(OUT / 'firmware.o')], check=True)
     objects.append(OUT / 'firmware.o')
 
     archive = OUT / 'libAdreno740.a'
     archive.unlink(missing_ok=True)
     subprocess.run(['xcrun', 'ar', 'rcs', str(archive), *map(str, objects)], check=True)
-    defined = subprocess.run(['xcrun', 'nm', '-g', str(archive)], capture_output=True, text=True).stdout
-    missing = [symbol for symbol in REQUIRED_SYMBOLS
-               if (' T ' + symbol) not in defined and (' S ' + symbol) not in defined]
+    defined, dump = defined_symbols(archive)
+    missing = [symbol for symbol in REQUIRED_SYMBOLS if symbol not in defined]
     if missing:
         raise SystemExit('Required kit definitions absent: ' + ', '.join(missing))
     (OUT / 'build-report.json').write_text(json.dumps({

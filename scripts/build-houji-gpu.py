@@ -21,6 +21,9 @@ import json
 import subprocess
 from pathlib import Path
 
+# Same kernel triple as the driver archive: see the note in build-adreno740-kits.py.
+from kernel_target import TRIPLE
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build' / 'houji-gpu'
 GEN = ROOT / 'build' / 'sheng-gmu'
@@ -91,9 +94,10 @@ def main():
     archive = OUT / 'libHoujiGpu.a'
     archive.unlink(missing_ok=True)
     subprocess.run(['xcrun', 'ar', 'rcs', str(archive), *map(str, objects)], check=True)
-    defined = subprocess.run(['xcrun', 'nm', '-g', str(archive)], capture_output=True, text=True).stdout
-    missing = [symbol for symbol in REQUIRED_SYMBOLS
-               if (' T ' + symbol) not in defined and (' S ' + symbol) not in defined]
+    dump = subprocess.run(['xcrun', 'nm', '-g', str(archive)], capture_output=True, text=True).stdout
+    defined = {fields[-1] for line in dump.splitlines() if len(fields := line.split()) >= 3 and len(fields[-2]) == 1
+               and fields[-2].isupper()}
+    missing = [symbol for symbol in REQUIRED_SYMBOLS if symbol not in defined]
     if missing:
         raise SystemExit('Required bring-up entry points absent: ' + ', '.join(missing))
     (OUT / 'build-report.json').write_text(json.dumps({
