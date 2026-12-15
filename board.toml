@@ -54,7 +54,7 @@ archives = [
   # Adreno component), the component's archive is built, and build-adreno740-kits.py produces the
   # build/adreno740/libAdreno740.a that CONFIG_XNU_NATIVE_ADRENO force-loads into the kernel.
   "build-houji-gpu-headers.py",
-  "prepare-houji-gmu.py --dtb build/houji/houji.dtb",
+  "prepare-houji-gmu.py",
   "prepare-houji-gmu-votes.py",
   "component:Adreno740",
   "build-adreno740-kits.py",
