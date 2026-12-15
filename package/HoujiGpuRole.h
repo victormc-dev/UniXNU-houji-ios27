@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent
  * The GPU role the A740 user client reads, declared for the archive that is compiled before the kernel.
  *
- * patches/xnu/houji-gpu-role.patch adds PRIO_DARWIN_GPU_BACKGROUND/UTILITY to sys/resource_private.h and
- * task_get_gpu_role() to osfmk/kern/task.h and task.c. The archives build before the XNU pass, and this
- * tree's export headers still lack the declaration when they run, so the names are restated here and
- * force-included by build-adreno740-kits.py. There is no role assignment on this port, so the kernel
+ * scripts/build-houji-gpu-headers.py writes PRIO_DARWIN_GPU_BACKGROUND/UTILITY into bsd/sys/resource_private.h
+ * of the xnu work tree before the archives build, and task_get_gpu_role() is declared here and defined in
+ * HoujiGpuRole.c, force-included by build-adreno740-kits.py. There is no role assignment on this port, so the
  * function returns 0 and every client takes the priority the render server set for the foreground.
  */
 #pragma once

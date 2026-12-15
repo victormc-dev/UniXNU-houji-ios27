@@ -9,5 +9,3 @@ fileset-report-registers.patch
 houji-start-ram8g-clamp.patch
 # kmem_io 1 GiB -> 128 MiB frees 896 MiB of kernel VA for kmem_data_shared_range at 8 GiB physical.
 houji-vm-kmem-io-128m.patch
-# Adreno 750: the GPU role constants the A740 user client reads (the role itself is defined in package/HoujiGpuRole.c).
-houji-gpu-role.patch

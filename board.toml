@@ -48,8 +48,8 @@ archives = [
   # component with the trimmed board probe (package/LegacyDisplayProbe.cpp, display lifecycle only).
   "build-gop-legacy-display-27.py",
   # GPU stage 1 (2026-12-15, Adreno 750): the A740 kernel stack, from pinned sources and no hardware access.
-  # build-houji-gpu-headers.py first bridges the patched sys/resource_private.h into the export tree, because
-  # the archives compile before the XNU pass. Then the GMU register/RSC-PDC table and the GPU/GMU OPP, BCM and
+  # build-houji-gpu-headers.py first writes the two PRIO_DARWIN_GPU_* constants into the xnu work tree and
+  # its export headers, because the archives compile before the XNU pass. Then the GMU register/RSC-PDC table and the GPU/GMU OPP, BCM and
   # command-db inputs are generated into build/sheng-gmu (the include directory build-arm-driver.py gives the
   # Adreno component), the component's archive is built, and build-adreno740-kits.py produces the
   # build/adreno740/libAdreno740.a that CONFIG_XNU_NATIVE_ADRENO force-loads into the kernel.
