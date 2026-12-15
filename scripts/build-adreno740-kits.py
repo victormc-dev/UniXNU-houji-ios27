@@ -198,7 +198,9 @@ def main():
     defined, dump = defined_symbols(archive)
     missing = [symbol for symbol in REQUIRED_SYMBOLS if symbol not in defined]
     if missing:
-        raise SystemExit('Required kit definitions absent: ' + ', '.join(missing))
+        raise SystemExit('Required kit definitions absent: ' + ', '.join(missing) +
+                         f'\n{len(objects)} objects archived; nm reported {len(defined)} global definitions.'
+                         '\nnm output starts:\n' + '\n'.join(dump.splitlines()[:40]))
     (OUT / 'build-report.json').write_text(json.dumps({
         'chip_id': hex(CHIP_ID), 'objects': [path.name for path in objects],
         'firmware': [dict(key=key, bytes=size, sha256=digest) for key, size, digest in embedded],
