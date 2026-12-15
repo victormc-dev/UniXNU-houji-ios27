@@ -548,6 +548,9 @@ uint64_t nowUs()
 	coldNow(nullptr, &us);
 	return us;
 }
+// NativeAdrenoUserClient's priority diagnostics read the sheng board's monotonic clock; the official
+// NativeAdrenoPublish.cpp defines it, but that file is the Metal payload and is not in the kernel archive.
+extern "C" uint64_t native_adreno_now_us(void) { return nowUs(); }
 } // namespace houji_gpu
 
 void
