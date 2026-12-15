@@ -58,6 +58,11 @@ archives = [
   "prepare-houji-gmu-votes.py",
   "component:Adreno740",
   "build-adreno740-kits.py",
+  # GPU stage 2 (2026-12-15): the board itself. libAdreno740.a holds the driver and its kits but powers nothing, so
+  # build-houji-gpu.py archives package/gpu/GpuPower.cpp (CX domain, GMU SMMU context, clocks, cold start, GX) and
+  # package/gpu/GpuCommand.cpp (GPU SMMU context, SQE, A750 hw_init, ring, CP_INIT, one CP_MEM_WRITE, zap). It is a
+  # port of Orange381/UniXNU-nx769j package/gpu (the same SM8650 / Adreno 750), itself a port of sheng's probe.
+  "build-houji-gpu.py",
   "build-fileset-release-reference.py --tree . --lto",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8550.config", "os:configs/ios.config"]
@@ -267,7 +272,14 @@ kernel_args = ["-v", "serial=3", "debug=0x14e", "kt_fixed_zones=120", "-no_slto_
     # asteroids/sirius method prescribe: read the domains first, the load governor (=4) is the next round with its own
     # thermal decision (lonzzi hit 98°C at full tilt). Same argument family sheng-cpufreq-* (aston board.toml:114-116;
     # our board code keeps the sheng-* names, board.toml header comment).
-  "sheng-cpufreq=1"]
+  "sheng-cpufreq=1",
+    # r88 GPU round (2026-12-15): houji-gpu=9 = the whole bring-up short of the zap shader: CX domain on, GMU SMMU
+    # context ready, GMU clocks from the command DB, GMU cold start with gmu_gen70900.bin, HFI startup, HFI perf vote
+    # + OOB GPU_SET (GX on), then the GPU command processor (its own SMMU context, the gen70900 SQE, A750 hw_init,
+    # ring 0, CP_INIT and one CP_MEM_WRITE with a fence). houji-gpu-zap=0 keeps mode 10 off until a750_zap.mbn is pulled
+    # off the phone. Presentation stays on the CPU copy path (offline-legacy-cpu-present=1) until the GPU path proves
+    # the CP write on the device: sheng-fb-gpu=1 is the switch that moves frames over.
+  "houji-gpu=9", "houji-gpu-zap=0"]
 
 [payload.runtime]
 tool = "scripts/build-boot-runtime.py"

@@ -472,7 +472,14 @@ void native_legacy_display_probe(void) {
     // reach this boot-thread entry. Run class constructors only once; a second
     // postModLoad would attempt to register the same metaclasses again.
     if(native_legacy_stage)return;
-    native_legacy_stage=1;void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
+    native_legacy_stage=1;
+    // GPU stage 2 (2026-12-15, Adreno 750): the board bring-up of package/gpu/GpuPower.cpp runs on its own kernel thread,
+    // gated by houji-gpu=<mode> (0 = off). It waits eight seconds, then walks the staged sequence: GCC/GPUCC state, the CX
+    // power domain, the GMU's SMMU context, the GMU clock tree and command-DB votes, the GMU cold start, GX, then the
+    // command processor in GpuCommand.cpp. Nothing is written unless the boot arguments ask for it.
+    extern "C" void houji_gpu_start(void);
+    houji_gpu_start();
+    void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if(!handle){native_legacy_display_checkpoint();return;}
     native_legacy_display_static_init();native_gop_presenter_static_init();native_legacy_meta_status=OSMetaClass::postModLoad(handle);
     if(native_legacy_meta_status){native_legacy_display_checkpoint();return;}

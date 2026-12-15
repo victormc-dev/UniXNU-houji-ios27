@@ -18,6 +18,7 @@ hardware is touched: this only proves the port compiles and links.
 """
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +35,10 @@ CXX_RECIPE = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPME
 # built (it would pull the whole IOKit user-client tree in). NativeAdrenoClient.cpp is the Metal-side transport
 # and NativeAdrenoAccelerator.cpp the Metal accelerator, both of which belong to the addon stage.
 EXCLUDED_DRIVER_SOURCES = ('NativeAdrenoClient.cpp', 'NativeAdrenoService.cpp', 'NativeAdrenoAccelerator.cpp')
+# The driver is compiled from a patched copy: patches/drivers/Adreno740 carries the A750 differences the pinned
+# Adreno740 revision does not have yet (the SQE buffer size; see the patch header). The copy keeps the component's
+# own drag of drivers/Adreno740 untouched.
+DRIVER_PATCHES = ROOT / 'patches' / 'drivers' / 'Adreno740'
 REQUIRED_SYMBOLS = ('_ShengGmuColdStart', '_ShengGmuBuildStartup', '_ShengGmuCommandDbInputs',
                     '_AdrenoFirmwarePlanGmu', '_ArmSmmu4KAttachStreams', '_ArmSmmu4KBindMmio',
                     '_AdrenoPM4Type7', '_NativeAdrenoGmuContextBringup')
@@ -67,6 +72,26 @@ def command(recipe, source, destination, includes, extra=()):
     return result
 
 
+def patched_driver(source_root):
+    """Copy drivers/Adreno740 to build/adreno740/src and apply this board's patches there."""
+    if not source_root.is_dir() or not any(source_root.glob('NativeAdreno*.cpp')):
+        raise SystemExit(f'{source_root} is empty: the Adreno740 component has not been checked out')
+    copy = OUT / 'src'
+    if copy.is_dir():
+        shutil.rmtree(copy)
+    shutil.copytree(source_root, copy)
+    applied = []
+    for patch in sorted(DRIVER_PATCHES.glob('*.patch')) if DRIVER_PATCHES.is_dir() else []:
+        result = subprocess.run(['patch', '-p1', '--forward', '--quiet', '-d', str(copy), '-i', str(patch)],
+                                capture_output=True, text=True)
+        if result.returncode:
+            raise SystemExit(f'{patch.name} does not apply to the Adreno740 copy:\n{result.stdout}{result.stderr}')
+        applied.append(patch.name)
+    if applied:
+        print('driver patches applied: ' + ', '.join(applied))
+    return copy
+
+
 def main():
     for record in (C_RECIPE, CXX_RECIPE):
         if not record.is_file():
@@ -78,7 +103,7 @@ def main():
     kits = ROOT / 'kits'
     platform = kits / 'Sm8550Platform'
     package = kits / 'sheng'
-    source_root = ROOT / 'drivers' / 'Adreno740'
+    source_root = patched_driver(ROOT / 'drivers' / 'Adreno740')
     if not (platform / 'ShengGmu.c').is_file():
         raise SystemExit(f'{platform / "ShengGmu.c"} missing: the sm8550 SoC feed supplies it')
     if not (package / 'ShengGmuVotes.c').is_file():

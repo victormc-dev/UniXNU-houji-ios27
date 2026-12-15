@@ -1,0 +1,20 @@
+A750 SQE buffer size: gen70900_sqe.fw is 85364 bytes (85360 without its first dword), but Adreno740's defaults
+are A740's 0x13000 = 77824 bytes, so the copy in NativeAdrenoGpuContext.cpp would run past its allocation and the
+ring would start with a truncated microcode image. 0x16000 = 90112 holds the whole file.
+
+Taken from Orange381/UniXNU-nx769j patches/drivers/Adreno740/gen70900-sqe-size.patch (the same A750 on SM8650).
+GpuSqeBytes is internal to the GPU context's buffer table: no ABI, no user client and no Metal code reads it, so
+patching the copy this board compiles from is enough.
+
+--- a/NativeAdrenoGpuContext.h
++++ b/NativeAdrenoGpuContext.h
+@@ -27,7 +27,8 @@
+     GpuClientVaStart=0x100000000
+ };
+ enum : size_t {
+-    GpuSqeBytes=0x13000, GpuRingBytes=0x8000, GpuPageBytes=0x1000,
++    /* HOUJI: gen70900_sqe.fw (A750) is 85364 bytes, 85360 without its first dword; A740's 0x13000 holds 77824. */
++    GpuSqeBytes=0x16000, GpuRingBytes=0x8000, GpuPageBytes=0x1000,
+     /* PREEMPT_RECORD_SIZE(adreno_gpu) = info->preempt_record_size, 4192 KiB where the catalog has none (a6xx_gpu.h); the CP stores
+      * its save area in it, so the size is the firmware's, not ours. */
+     GpuPreemptRecordBytes=4192*1024,
