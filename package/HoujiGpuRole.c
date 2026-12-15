@@ -11,8 +11,9 @@
  * it counts how many of the object's first pages a task still maps and records the last one. This port
  * publishes no user mapping of GPU memory, so the answer is zero mappings, and the driver takes its
  * unmapped path. Adreno740 declares the symbol weak_import, but a kernel link resolves it statically,
- * so it has to exist. */
-unsigned int
+ * so it has to exist. xnu-12377's own pmap.o also defines it, so this copy is weak: the kernel's wins
+ * when present, and this zero answer closes the link otherwise (CI 49544801322 hit a duplicate). */
+__attribute__((weak)) unsigned int
 native_pmap_user_mappings(ppnum_t pn, void **pmap, uint64_t *va, char *name)
 {
 	(void)pn;
