@@ -510,13 +510,10 @@ void worker(void *, wait_result_t)
 	unsigned zap = 1;
 	PE_parse_boot_argn("houji-gpu-zap", &zap, sizeof(zap));
 	const bool started = houji_gpu::commandStart(gMode >= 10 && zap);
-	if (!started || gMode < 11) {
-		stage(started ? 0xfa : 0xf9);
-		return;
-	}
-	// Mode 11 of the reference publishes its own accelerator for a kernel without IOGPUFamily. This one has the family and
-	// the AdrenoMetal component, so the bring-up ends here and Metal's own discovery takes over.
-	stage(0xfc);
+	// 0xfc is the terminal stage here: the reference's mode 11 published its own accelerator for a kernel without
+	// IOGPUFamily, while this one has the family and the AdrenoMetal component, so the bring-up ends with the command
+	// processor and Metal's own discovery takes over. The heartbeat prints GpuCommand's execReport from 0xfc on.
+	stage(started ? 0xfc : 0xf9);
 }
 } // namespace
 
