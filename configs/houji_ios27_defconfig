@@ -1,6 +1,6 @@
 # Stage 0 (iOS 27.0.1 bring-up): arm64e kernel, UEFI -> UniXNU -> payload -> DarwinBoot -> kernel entry.
 # Storage branch: the source UFS root on Android userdata, as configs/aston_ios27_defconfig (UniXNU-aston ios27) without its
-# Adreno and display parts. Display and GPU stay off.
+# Adreno and display parts. The Adreno 750 kernel stack is linked (stage 1); no Metal frontend yet.
 CONFIG_XNU_BUILD_ARCHIVES=y
 CONFIG_XNU_CRYPTO_BOOTSTRAP="source"
 CONFIG_XNU_DT_PANIC_REGION=y
@@ -20,7 +20,11 @@ CONFIG_XNU_OWNER_UNION_SYSTEMOS=y
 # The reference sheng Data seed UUID (as aston); must equal the volume UUID of the Data seed actually packed.
 CONFIG_XNU_OWNER_DATA_VOLUME_UUID="2A5E9027-D9E1-40F9-983C-41BD3F1994F5"
 # CONFIG_XNU_NATIVE_UFS is not set
-# CONFIG_XNU_NATIVE_ADRENO is not set
+# GPU stage 1 (2026-12-15, Adreno 750): links build/adreno740/libAdreno740.a (Adreno740 + the Sm8550Platform
+# GMU kit + the A750 vote/BCM/cmd-db policy + ArmSmmu4K + AdrenoPM4 + the GMU/SQE images) into the kernel.
+# scripts/build-xnu-4k-baseline.sh force-loads that exact path, so build-adreno740-kits.py must run before
+# the kernel pass; no personality is installed and no register is written yet.
+CONFIG_XNU_NATIVE_ADRENO=y
 # r63 display bring-up (2026-11-24, as sheng/aston): the GOP legacy display provider links
 # build/native-legacy-display/libNativeLegacyDisplay.late.a (build-gop-legacy-display-27.py);
 # bsd_init/IOUserClient call native_legacy_display_probe() under this config (offline-component-load-probes.patch).

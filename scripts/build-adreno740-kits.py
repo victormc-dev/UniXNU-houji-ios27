@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Build build/adreno740/libAdreno740.a: Adreno740 plus its kits, for houji's Adreno 750.
+
+The kernel links exactly this archive under CONFIG_XNU_NATIVE_ADRENO (scripts/build-xnu-4k-baseline.sh
+force-loads build/adreno740/libAdreno740.a), so everything the A750 bring-up calls has to be inside it:
+
+  kits/Sm8550Platform      ShengGmu.c (GMU cold start, RSC/PDC setup, HFI), ShengGmuCommandDb.c
+  package (kits/sheng)     ShengGmuVotes.c (A750 OPP/BCM startup votes), HoujiGpuRole.c (task_get_gpu_role,
+                           native_pmap_user_mappings, the pool diagnostic)
+  kits/AdrenoFirmware      the HFI and firmware planner
+  kits/ArmSmmu4K           the 4 KiB GPU SMMU tables and streams
+  kits/AdrenoPM4           the command packet encoder
+  drivers/Adreno740        NativeAdreno*.cpp except the user client and the Metal accelerator
+  firmware.S               the GMU and SQE images as strong definitions over the weak defaults
+
+Everything is compiled with the kernel's own compile records, so the objects match the kernel ABI. No
+hardware is touched: this only proves the port compiles and links.
+"""
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from houji_adreno_common import (CHIP_ID, ensure_adreno_cache, firmware_dir,
+                                 firmware_files, load_pins)
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'build' / 'adreno740'
+GEN = ROOT / 'build' / 'sheng-gmu'
+C_RECIPE = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/bsd_init.o.json'
+CXX_RECIPE = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json'
+# NativeAdrenoService.cpp is the IOService personality: no personality is installed on this port, so it is not
+# built (it would pull the whole IOKit user-client tree in). NativeAdrenoClient.cpp is the Metal-side transport
+# and NativeAdrenoAccelerator.cpp the Metal accelerator, both of which belong to the addon stage.
+EXCLUDED_DRIVER_SOURCES = ('NativeAdrenoClient.cpp', 'NativeAdrenoService.cpp', 'NativeAdrenoAccelerator.cpp')
+REQUIRED_SYMBOLS = ('_ShengGmuColdStart', '_ShengGmuBuildStartup', '_ShengGmuCommandDbInputs',
+                    '_AdrenoFirmwarePlanGmu', '_ArmSmmu4KAttachStreams', '_ArmSmmu4KBindMmio',
+                    '_AdrenoPM4Type7', '_NativeAdrenoGmuContextBringup')
+FIRMWARE = (('_native_adreno_firmware_image', 'qcom/gmu_gen70900.bin'),
+            ('_native_adreno_sqe_firmware_image', 'qcom/gen70900_sqe.fw'))
+
+
+def command(recipe, source, destination, includes, extra=()):
+    arguments, result, index = recipe['arguments'], [], 0
+    while index < len(arguments):
+        value = arguments[index]
+        if value == recipe['file']:
+            result.append(str(source))
+        elif value == '-o':
+            result.extend(['-o', str(destination)])
+            index += 1
+        elif value in ('-MF', '-MJ'):
+            index += 1
+        elif value == '-Xclang' and arguments[index + 1].startswith('-W'):
+            index += 1
+        elif not value.startswith('-W') and value not in ('-MD', '-MP'):
+            result.append(value)
+        index += 1
+    for include in includes:
+        result += ['-I', str(include)]
+    result += [str(item) for item in extra]
+    result += ['-Wall', '-Wextra', '-Werror', '-Wno-unused-parameter', '-Wno-incompatible-sysroot',
+               '-Wno-c99-designator', '-Wno-reorder-init-list', '-Wno-deprecated-enum-enum-conversion',
+               '-Wno-unnecessary-virtual-specifier', '-Wno-sign-compare', '-Wno-unused-function',
+               '-Wno-missing-field-initializers']
+    return result
+
+
+def main():
+    for record in (C_RECIPE, CXX_RECIPE):
+        if not record.is_file():
+            raise SystemExit(f'{record} missing: the XNU compile records have not been written yet')
+    for header in ('ShengGmuSource.h', 'ShengGmuVotesSource.h', 'ShengGmuCommandDbSource.h'):
+        if not (GEN / header).is_file():
+            raise SystemExit(f'{GEN / header} missing: run prepare-houji-gmu.py and prepare-houji-gmu-votes.py first')
+
+    kits = ROOT / 'kits'
+    platform = kits / 'Sm8550Platform'
+    package = kits / 'sheng'
+    source_root = ROOT / 'drivers' / 'Adreno740'
+    if not (platform / 'ShengGmu.c').is_file():
+        raise SystemExit(f'{platform / "ShengGmu.c"} missing: the sm8550 SoC feed supplies it')
+    if not (package / 'ShengGmuVotes.c').is_file():
+        raise SystemExit(f'{package / "ShengGmuVotes.c"} missing: the device package supplies it')
+
+    sources = [platform / 'ShengGmu.c', platform / 'ShengGmuCommandDb.c',
+               package / 'ShengGmuVotes.c', package / 'HoujiGpuRole.c']
+    sources += [kits / 'AdrenoFirmware' / name for name in
+                ('AdrenoHfi.c', 'AdrenoHfiStartup.c', 'AdrenoHfiVotes.c', 'AdrenoFirmware.c')]
+    sources += sorted((kits / 'ArmSmmu4K').glob('ArmSmmu4K*.c'))
+    sources += [kits / 'AdrenoPM4' / 'AdrenoPM4.c']
+    sources += sorted(path for path in source_root.glob('NativeAdreno*.cpp')
+                      if path.name not in EXCLUDED_DRIVER_SOURCES)
+
+    include = [GEN, platform, package, kits / 'AdrenoFirmware', kits / 'ArmSmmu4K', kits / 'AdrenoPM4',
+               source_root, ROOT / '.cache' / 'xnu-work' / 'osfmk', OUT / 'include']
+    c_recipe = json.loads(C_RECIPE.read_text().strip().rstrip(','))
+    cxx_recipe = json.loads(CXX_RECIPE.read_text().strip().rstrip(','))
+    (OUT / 'include').mkdir(parents=True, exist_ok=True)
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    objects, failures = [], []
+    for source in sources:
+        cxx = source.suffix == '.cpp'
+        recipe = cxx_recipe if cxx else c_recipe
+        destination = OUT / (source.stem + ('.o' if cxx else '.c.o'))
+        extra = ['-include', package / 'HoujiGpuRole.h'] if cxx else []
+        argv = command(recipe, source, destination, include, extra)
+        result = subprocess.run(argv, cwd=recipe['directory'], capture_output=True, text=True)
+        (OUT / f'{source.stem}.log').write_text(result.stdout + result.stderr)
+        if result.returncode:
+            failures.append(f'{source.name}:\n' + (result.stdout + result.stderr)[-2500:])
+            continue
+        objects.append(destination)
+    if failures:
+        raise SystemExit('\n'.join(failures))
+
+    pins = load_pins(ROOT)
+    directory = firmware_dir(ROOT)
+    files = firmware_files(directory)
+    assembly = ['.section __DATA_CONST,__const']
+    embedded = []
+    for label, key in FIRMWARE:
+        path = files.get(key)
+        if path is None:
+            raise SystemExit(f'firmware {key} missing from {directory}; run scripts/fetch-houji-adreno-inputs.py')
+        blob = path.read_bytes()
+        expected = pins['firmware']['files'][key]
+        if len(blob) != expected['bytes'] or hashlib.sha256(blob).hexdigest() != expected['sha256']:
+            raise SystemExit(f'firmware {key} does not match its pin')
+        assembly += ['.p2align 12', '.globl ' + label, label + ':', '.incbin ' + json.dumps(str(path)),
+                     label + '_end:', '.p2align 3', '.globl ' + label + '_size', label + '_size:',
+                     '.quad ' + label + '_end-' + label]
+        embedded.append((key, expected['bytes'], expected['sha256']))
+    # The ZAP image is optional and the driver asks for it weakly; embed it only when the board supplied it.
+    zap = files.get('qcom/gen70900_zap.mbn')
+    if zap is not None:
+        expected = pins['firmware']['files']['qcom/gen70900_zap.mbn']
+        blob = zap.read_bytes()
+        if len(blob) == expected['bytes'] and hashlib.sha256(blob).hexdigest() == expected['sha256']:
+            label = '_native_adreno_zap_image'
+            assembly += ['.p2align 12', '.globl ' + label, label + ':', '.incbin ' + json.dumps(str(zap)),
+                         label + '_end:', '.p2align 3', '.globl ' + label + '_size', label + '_size:',
+                         '.quad ' + label + '_end-' + label]
+            embedded.append(('qcom/gen70900_zap.mbn', expected['bytes'], expected['sha256']))
+        else:
+            print('WARN: gen70900_zap.mbn does not match its pin; linking without a ZAP image')
+    (OUT / 'firmware.S').write_text('\n'.join(assembly) + '\n')
+    subprocess.run(['xcrun', 'clang', '-target', 'arm64-apple-ios18.0', '-Wno-incompatible-sysroot', '-c',
+                    str(OUT / 'firmware.S'), '-o', str(OUT / 'firmware.o')], check=True)
+    objects.append(OUT / 'firmware.o')
+
+    archive = OUT / 'libAdreno740.a'
+    archive.unlink(missing_ok=True)
+    subprocess.run(['xcrun', 'ar', 'rcs', str(archive), *map(str, objects)], check=True)
+    defined = subprocess.run(['xcrun', 'nm', '-g', str(archive)], capture_output=True, text=True).stdout
+    missing = [symbol for symbol in REQUIRED_SYMBOLS
+               if (' T ' + symbol) not in defined and (' S ' + symbol) not in defined]
+    if missing:
+        raise SystemExit('Required kit definitions absent: ' + ', '.join(missing))
+    (OUT / 'build-report.json').write_text(json.dumps({
+        'chip_id': hex(CHIP_ID), 'objects': [path.name for path in objects],
+        'firmware': [dict(key=key, bytes=size, sha256=digest) for key, size, digest in embedded],
+        'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
+        'source_sha256': {}, 'hardware_ready': False}, indent=2) + '\n')
+    print(f'PASS: {len(objects)} objects archived with all eight required definitions, '
+          f'{len(embedded)} firmware images embedded')
+
+
+if __name__ == '__main__':
+    main()

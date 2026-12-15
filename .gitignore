@@ -6,3 +6,5 @@ __pycache__/
 .DS_Store
 
 unixnu.lock
+/.cache/
+/scripts/__pycache__/

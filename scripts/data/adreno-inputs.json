@@ -1,0 +1,80 @@
+{
+  "linux": {
+    "repository": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
+    "tag": "v6.16",
+    "commit": "038d61fd642278bab63ee8ef722c50d10ab01e8f",
+    "files": {
+      "arch/arm64/boot/dts/qcom/sm8650.dtsi": {
+        "bytes": 192156,
+        "sha256": "0b9b0e774da8adcebd2eff2e9123cdcda54af5814b625861cc8a3ecaf0bb1129"
+      },
+      "drivers/clk/qcom/gpucc-sm8650.c": {
+        "bytes": 16543,
+        "sha256": "b08569196d777cb46aff53b1f06626235e472c86f613482604cd0f74295e18d7"
+      },
+      "drivers/gpu/drm/msm/adreno/a6xx_catalog.c": {
+        "bytes": 54131,
+        "sha256": "65a9f819bad1a0d03f4f5b9578a540b450c4a6c9f4ff4fa3444551614173470f"
+      },
+      "drivers/gpu/drm/msm/adreno/a6xx_gmu.c": {
+        "bytes": 56471,
+        "sha256": "8aba196dc058c18c5bb09c539a1bd38e273bcb0fc1bd1cc8f943a5032b00fe94"
+      },
+      "drivers/gpu/drm/msm/adreno/a6xx_gmu.h": {
+        "bytes": 5466,
+        "sha256": "2b1b7a7ad3ba232fd745e004eb4aba50983a68de5f19075a531b7829c5e0d219"
+      },
+      "drivers/gpu/drm/msm/adreno/a6xx_gpu.c": {
+        "bytes": 76210,
+        "sha256": "4cafad8bb641d3c5219fe608c9cbae3b713dcd2cd23af8d9566ef2256362645a"
+      },
+      "drivers/gpu/drm/msm/adreno/a6xx_gpu.h": {
+        "bytes": 8572,
+        "sha256": "816bc77671471c31b6c31ca5aa565d9dfb9c3cd04613ce3ec0f225f942a258a1"
+      },
+      "drivers/gpu/drm/msm/adreno/a6xx_hfi.c": {
+        "bytes": 26575,
+        "sha256": "b5d587932e5efe1107f6cf67ebd5bb02d3b664ad7d61aaeed2dfaf5c5f8ca084"
+      },
+      "drivers/gpu/drm/msm/registers/adreno/a6xx.xml": {
+        "bytes": 307731,
+        "sha256": "a66c1d2f7caff2020c8bd4315a36f16f62919b0370d9fe4815cef831b20449af"
+      },
+      "drivers/gpu/drm/msm/registers/adreno/a6xx_gmu.xml": {
+        "bytes": 12028,
+        "sha256": "d35bf130e73e5dde576a272105a2024b96c89303191584d3b2b8b5550b96b305"
+      },
+      "include/dt-bindings/power/qcom-rpmpd.h": {
+        "bytes": 10633,
+        "sha256": "3a4fccc53220096b1eb9a294f289be76c03179a0b9e5fe34da0f356ea9e1cec1"
+      }
+    }
+  },
+  "firmware": {
+    "url_base": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain",
+    "files": {
+      "qcom/gmu_gen70900.bin": {
+        "bytes": 78588,
+        "sha256": "9685f62c42543befcaee68d25355e16bf55cdb0d573bddcc9f6633f59eec3f72",
+        "required": true,
+        "source": "linux-firmware qcom/gmu_gen70900.bin (A750 GMU image; equals the Xiaomi 14 stock /vendor/firmware/gmu_gen70900.bin)"
+      },
+      "qcom/gen70900_sqe.fw": {
+        "bytes": 85364,
+        "sha256": "f756bafe5f69a87161c7c53385386374a791861a574c244e845baba677993842",
+        "required": true,
+        "source": "linux-firmware qcom/gen70900_sqe.fw (command processor firmware; equals the stock gen70900_sqe.fw)"
+      },
+      "qcom/gen70900_zap.mbn": {
+        "bytes": 12088,
+        "sha256": "ab6035deaf3df20b52f1fc0b27b10f2ad392398e2eb802b68746d5511981931e",
+        "required": false,
+        "source": "Xiaomi 14 (houji) stock /odm/firmware/gen70900_zap.mbn; not redistributable, place it in .cache/firmware/sheng-gpu/qcom/ or set UNIXNU_GPU_FIRMWARE_DIR"
+      }
+    }
+  },
+  "notes": [
+    "The kernel-side A750 GPU stack consumes Windows/chip IDs from the compiled houji DT; these pins only supply the Linux reference sources and the firmware images.",
+    "The ZAP image is optional: without it the GMU starts but protected (secure) contexts are unavailable."
+  ]
+}

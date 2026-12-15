@@ -11,7 +11,10 @@ kit = "sheng"
 os_profile = "ios-27.0.1-24A446"
 
 [components]
-include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "ShengUfs", "RamBlock", "GopFramebuffer", "AppleKeyStoreState"]
+# GPU stage 1 (Adreno 750 / SM8650): the parameterised Adreno740 kernel driver, fed the houji chip id,
+# GMU windows, OPPs and firmware from scripts/prepare-houji-gmu*.py. AdrenoMetal (Metal frontend) and the
+# user client come with the addon stage, not this one.
+include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "ShengUfs", "RamBlock", "GopFramebuffer", "AppleKeyStoreState", "Adreno740"]
 
 # The iOS root image (SHNGROOT manifest, OS and SystemOS windows, OS.vroot/SystemOS.vroot tables) is flashed over the whole
 # Android "userdata" partition (LUN 0, 4096-byte sectors). ShengUfs matches that GPT name (drivers/ShengUfs/RootLayout.h) and
@@ -44,6 +47,17 @@ archives = [
   # legacy-display-24A446-d94ap.json, kernelcache fa07057b... = our XnuPrelink fixture) and links the
   # component with the trimmed board probe (package/LegacyDisplayProbe.cpp, display lifecycle only).
   "build-gop-legacy-display-27.py",
+  # GPU stage 1 (2026-12-15, Adreno 750): the A740 kernel stack, from pinned sources and no hardware access.
+  # build-houji-gpu-headers.py first bridges the patched sys/resource_private.h into the export tree, because
+  # the archives compile before the XNU pass. Then the GMU register/RSC-PDC table and the GPU/GMU OPP, BCM and
+  # command-db inputs are generated into build/sheng-gmu (the include directory build-arm-driver.py gives the
+  # Adreno component), the component's archive is built, and build-adreno740-kits.py produces the
+  # build/adreno740/libAdreno740.a that CONFIG_XNU_NATIVE_ADRENO force-loads into the kernel.
+  "build-houji-gpu-headers.py",
+  "prepare-houji-gmu.py --dtb build/houji/houji.dtb",
+  "prepare-houji-gmu-votes.py",
+  "component:Adreno740",
+  "build-adreno740-kits.py",
   "build-fileset-release-reference.py --tree . --lto",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8550.config", "os:configs/ios.config"]
