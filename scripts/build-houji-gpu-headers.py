@@ -3,14 +3,13 @@
 """Give the Adreno 750 archives the GPU-role constants they compile against.
 
 Adreno740's user client reads PRIO_DARWIN_GPU_BACKGROUND and PRIO_DARWIN_GPU_UTILITY from
-bsd/sys/resource_private.h, and the driver's role call (task_get_gpu_role) is declared and defined by the board
-in package/HoujiGpuRole.h / .c. This tree's xnu feed predates those two constants, and the archives compile
-before the XNU pass, so this step writes them into the patched work tree and into the export headers the
-archives include. It is idempotent and deliberately not a patch series entry: an appended pair of defines
+bsd/sys/resource_private.h. xnu-12377 declares and defines task_get_gpu_role() itself, so the board supplies no role
+call (see package/HoujiGpuRole.h). Where the feed's header already carries the two constants this step changes
+nothing; where it does not, it writes them into the patched work tree and into the export headers the archives
+include, because the archives compile before the XNU pass. It is idempotent and deliberately not a patch series entry: an appended pair of defines
 cannot drift out of context the way a hunk can, and the XNU pass copies the same file onwards.
 
-osfmk/kern/task.h is left alone because it is exported through unifdef; the role call reaches the driver
-through the force-included package/HoujiGpuRole.h instead.
+osfmk/kern/task.h is left alone: the role call is the kernel's own.
 """
 import sys
 from pathlib import Path

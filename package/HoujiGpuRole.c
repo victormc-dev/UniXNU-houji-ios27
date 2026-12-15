@@ -1,23 +1,11 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent
- * The GPU role the A740 user client asks for, which this port does not assign.
+ * The board stubs the Adreno 750 archives cannot get from anywhere else.
  *
- * Adreno740's user client reads the role to choose between the foreground and the background priority
- * the render server set on a connection, and it reports the role in its own priority log. iPadOS
- * assigns one through PRIO_DARWIN_GPU; no code here does, so the call answers 0, which is neither
- * background nor utility, and every client keeps the foreground value.
- *
- * It lives in the device repository rather than in osfmk/kern/task.c so the kernel source keeps only
- * the two constants and the declaration (patches/xnu/houji-gpu-role.patch).
+ * task_get_gpu_role() is not among them: xnu-12377 defines it (osfmk/kern/task.c), and the earlier copy here
+ * collided with that declaration at compile time (CI 49471765450).
  */
 #include <kern/task.h>
 #include <vm/vm_page.h>
-
-int
-task_get_gpu_role(task_t task)
-{
-	(void)task;
-	return 0;
-}
 
 /* The user mappings of a physical page, which Adreno740 asks for when it frees an owned buffer object:
  * it counts how many of the object's first pages a task still maps and records the last one. This port
