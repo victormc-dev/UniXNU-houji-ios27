@@ -201,7 +201,10 @@ evidence = [
 id = "gpu"
 status = "planned"
 components = []
-paths = ["board.toml"]
+paths = ["board.toml", "package/gpu/**", "package/HoujiGpuRole.c", "package/HoujiGpuRole.h", "patches/drivers/Adreno740/**",
+  "scripts/build-adreno740-kits.py", "scripts/build-houji-gpu.py", "scripts/build-houji-gpu-headers.py",
+  "scripts/prepare-houji-gmu.py", "scripts/prepare-houji-gmu-votes.py", "scripts/fetch-houji-adreno-inputs.py",
+  "scripts/houji_adreno_common.py", "scripts/data/adreno-inputs.json", "configs/houji_ios27_defconfig"]
 inputs = ["Adreno 750;[payload.runtime] gpu_addon=false,houji GPU addon 未配置"]
 configuration = ["暂未配置:GPU addon/AGX 探针未选"]
 procedure = ["待实现"]

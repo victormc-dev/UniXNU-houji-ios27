@@ -66,7 +66,13 @@ def main():
     for header in ('ShengGmuSource.h', 'ShengGmuVotesSource.h', 'ShengGmuCommandDbSource.h'):
         if not (GEN / header).is_file():
             raise SystemExit(f'{GEN / header} missing: run prepare-houji-gmu.py and prepare-houji-gmu-votes.py first')
+    # The staging tree carries the device package both at package/ and, installed wholesale, at kits/sheng/,
+    # while CI 49485754609 showed package/gpu/ absent from the former: resolve either and say both when neither is.
     board = ROOT / 'package' / 'gpu'
+    if not board.is_dir():
+        board = ROOT / 'kits' / 'sheng' / 'gpu'
+    if not (board / 'GpuPower.cpp').is_file():
+        raise SystemExit(f'package/gpu/GpuPower.cpp missing from {ROOT / "package" / "gpu"} and {board}')
     driver = ROOT / 'build' / 'adreno740' / 'src'
     if not (driver / 'NativeAdrenoGmuContext.h').is_file():
         raise SystemExit(f'{driver} missing: build-adreno740-kits.py must run before this script')
