@@ -189,7 +189,6 @@ bool gmuContext()
 	    g.routes_verified, g.spans, g.mismatch);
 	line("gmu context: ttbr0 %016llx sctlr %08x s2cr %08x smr %08x cbar %08x", static_cast<unsigned long long>(g.ttbr0),
 	    g.sctlr, g.s2cr, g.smr, g.cbar);
-	line("gmu context: smr-history attach %08x vm %08x map %08x", g.smr_attach, g.smr_vm, g.smr_map);
 	return !status && g.step == NativeAdrenoGmuContext::Ready;
 }
 
@@ -224,7 +223,7 @@ void meizuClockLine(const gpb_gmu_clocks &k, const gpb_result &r, uint32_t cx, u
 		digit[i] = meizu_gpu_clock_gate(i, value[i]) ? '1' : '0';
 	}
 	line("meizu clocks: %s cfg %08x memnoc %08x dvm %08x smmu %08x cx %08x ahb %08x", digit, value[0], value[1],
-	    value[2], value[3], value[6]);
+	    value[2], value[3], value[4], value[6]);
 }
 
 // Meizu21's GpuCmdDb.h read of the same AOP command DB our tables came from: gfx.lvl / mx.lvl and their entry counts
