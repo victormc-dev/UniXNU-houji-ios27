@@ -25,8 +25,10 @@ extern const uint64_t native_adreno_sqe_firmware_image_size;
  * the image is an optional import: mode 10 reports "no zap image" and mode 9 keeps the GPU in the state Linux leaves it
  * after hw_init. Once /odm/firmware/a750_zap.mbn is pulled off the phone, kits/firmware.S embeds it and the same code
  * path runs unchanged. */
-extern const uint8_t native_adreno_zap_image[] __attribute__((weak_import));
-extern const uint64_t native_adreno_zap_image_size __attribute__((weak_import));
+/* weak_import does not exist in a kernel static link: firmware.S embeds the real symbols when the board supplied the
+ * zap blob, and this weak definition keeps the link whole when it did not (mode 10 then sees size 0 and reports). */
+extern "C" __attribute__((weak)) const uint8_t native_adreno_zap_image[1] = {0};
+extern "C" __attribute__((weak)) const uint64_t native_adreno_zap_image_size = 0;
 }
 #include "NativeAdrenoGmuContext.h"
 #include "NativeAdrenoGpuContext.h"
@@ -254,7 +256,7 @@ uint16_t rd16le(const uint8_t *p) { return uint16_t(p[0] | p[1] << 8); }
 
 bool zapAndSecure()
 {
-	if (!&native_adreno_zap_image || !native_adreno_zap_image_size) {
+	if (!native_adreno_zap_image_size) {
 		say("zap: no zap image in this build (houji-gpu=10 needs a750_zap.mbn from /odm)");
 		return false;
 	}

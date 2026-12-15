@@ -38,7 +38,11 @@ CXX_RECIPE = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPME
 # NativeAdrenoService.cpp is the IOService personality: no personality is installed on this port, so it is not
 # built (it would pull the whole IOKit user-client tree in). NativeAdrenoClient.cpp is the Metal-side transport
 # and NativeAdrenoAccelerator.cpp the Metal accelerator, both of which belong to the addon stage.
-EXCLUDED_DRIVER_SOURCES = ('NativeAdrenoClient.cpp', 'NativeAdrenoService.cpp', 'NativeAdrenoAccelerator.cpp')
+EXCLUDED_DRIVER_SOURCES = ('NativeAdrenoClient.cpp', 'NativeAdrenoService.cpp', 'NativeAdrenoAccelerator.cpp',
+                         'NativeAdrenoPublish.cpp')
+# NativeAdrenoPublish.cpp is the Metal payload's descriptor/view layer (AdrenoMetal, build stage payload), not a
+# kernel archive object: it weak-imports iokit_physical_descriptor_close_notify, which xnu's kernel link does not
+# resolve, so force-loading it into libAdreno740.a turned into 'Undefined symbols' at link time (CI 49504882577).
 # The driver is compiled from a patched copy: patches/drivers/Adreno740 carries the A750 differences the pinned
 # Adreno740 revision does not have yet (the SQE buffer size; see the patch header). The copy keeps the component's
 # own drag of drivers/Adreno740 untouched.
