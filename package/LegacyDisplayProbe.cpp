@@ -467,17 +467,20 @@ __attribute__((noreturn,noinline)) void native_legacy_backend_guard(unsigned slo
       native_legacy_prepare_reason,native_legacy_prepare_attempts);
 }
 void native_legacy_display_probe(void);
+// GPU stage 2: the board bring-up entry point of package/gpu/GpuPower.cpp (build/houji-gpu/libHoujiGpu.a, force-loaded
+// by CONFIG_XNU_EXTRA_LD_ARCHIVES). Declared here, at file scope: a linkage specification is only legal at namespace
+// scope, and CI 49466727554 rejected the block-scope form.
+extern "C" void houji_gpu_start(void);
 void native_legacy_display_probe(void) {
     // The registration path and optional original-userclient inspection both
     // reach this boot-thread entry. Run class constructors only once; a second
     // postModLoad would attempt to register the same metaclasses again.
     if(native_legacy_stage)return;
     native_legacy_stage=1;
-    // GPU stage 2 (2026-12-15, Adreno 750): the board bring-up of package/gpu/GpuPower.cpp runs on its own kernel thread,
-    // gated by houji-gpu=<mode> (0 = off). It waits eight seconds, then walks the staged sequence: GCC/GPUCC state, the CX
-    // power domain, the GMU's SMMU context, the GMU clock tree and command-DB votes, the GMU cold start, GX, then the
-    // command processor in GpuCommand.cpp. Nothing is written unless the boot arguments ask for it.
-    extern "C" void houji_gpu_start(void);
+    // GPU stage 2 (2026-12-15, Adreno 750): the board bring-up runs on its own kernel thread, gated by houji-gpu=<mode>
+    // (0 = off). It waits eight seconds, then walks the staged sequence: GCC/GPUCC state, the CX power domain, the GMU's
+    // SMMU context, the GMU clock tree and command-DB votes, the GMU cold start, GX, then the command processor in
+    // GpuCommand.cpp. Nothing is written unless the boot arguments ask for it.
     houji_gpu_start();
     void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if(!handle){native_legacy_display_checkpoint();return;}
