@@ -63,6 +63,11 @@ archives = [
   # package/gpu/GpuCommand.cpp (GPU SMMU context, SQE, A750 hw_init, ring, CP_INIT, one CP_MEM_WRITE, zap). It is a
   # port of Orange381/UniXNU-nx769j package/gpu (the same SM8650 / Adreno 750), itself a port of sheng's probe.
   "build-houji-gpu.py",
+  # GPU stage 2 diagnostics (2026-12-16): the prelink step aborted with "Native __DATA_CONST overlaps a
+  # retained segment" and printed no sizes. This edits the XnuPrelink kit's Layout.__init__ (framework copy
+  # under UniXNU-official/kits/XnuPrelink, plus the tree copy when real) to print the __DATA_CONST budget and
+  # the native const sections by size before validate(). No placement is changed; safe to keep or drop.
+  "diag-prelink-budget.py",
   "build-fileset-release-reference.py --tree . --lto",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8550.config", "os:configs/ios.config"]
