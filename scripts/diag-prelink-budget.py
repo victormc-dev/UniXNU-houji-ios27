@@ -137,7 +137,59 @@ def main():
         print(f'diag-prelink-budget: {path}: {patch(path, body)}', flush=True)
     for target in map(Path, paths):
         target.parent.mkdir(parents=True, exist_ok=True)
+    print('diag-prelink-budget: measuring archive __DATA_CONST footprints', flush=True)
+    exec(compile(MEASURE, 'const-by-object', 'exec'), {'__DIAG_PATHS__': paths})
 
 
 if __name__ == '__main__':
     main()
+
+MEASURE = r"""
+import subprocess, sys, pathlib
+ARCHIVES = [
+    ('adreno740', 'adreno740/libAdreno740.a'),
+    ('houji-gpu', 'houji-gpu/libHoujiGpu.a'),
+    ('sheng-source-storage', 'sheng-source-storage/libShengSourceStorage.a'),
+    ('legacy-display', 'native-legacy-display/libNativeLegacyDisplay.late.a'),
+    ('ram-block', 'ram-block/libRamBlock.a'),
+    ('apple-keystore-state', 'apple-keystore-state/libAppleKeyStoreState.a'),
+]
+BUILD = pathlib.Path('build')
+rows, raw = [], []
+for label, relative in ARCHIVES:
+    path = BUILD / relative
+    if not path.is_file():
+        raw.append('%s: %s missing' % (label, path))
+        continue
+    try:
+        out = subprocess.run(['xcrun', 'size', '-m', str(path)], capture_output=True, text=True, check=True).stdout
+    except Exception as error:
+        raw.append('%s: size failed %r' % (label, error))
+        continue
+    member, total = None, 0
+    for line in out.splitlines():
+        text = line.strip()
+        if text.endswith('):') or (text.endswith(':') and 'Segment' not in text):
+            member = text
+        elif text.startswith('Segment __DATA_CONST:'):
+            try:
+                value = int(text.split(':')[1])
+            except ValueError:
+                continue
+            total += value
+            if value:
+                rows.append((value, label, member or '?', text))
+    raw.append('%s total __DATA_CONST = %d (0x%x)' % (label, total, total))
+rows.sort(reverse=True)
+report = ['== archive totals'] + raw + ['', '== largest __DATA_CONST members'] 
+report += ['%10d %s %s' % (size, label, member) for size, label, member, _ in rows[:25]]
+text = '\n'.join(report) + '\n'
+print(text, file=sys.stderr, flush=True)
+for target in __DIAG_PATHS__:
+    try:
+        target = pathlib.Path(target).with_name('const-by-object.log')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8')
+    except Exception as error:
+        print('const-by-object write failed: %r' % (error,), file=sys.stderr, flush=True)
+"""
