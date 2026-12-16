@@ -44,11 +44,24 @@ TEMPLATE = """        self.size = self.cursor
             _lines.append('root begin=%#x size=%#x end=%#x rows=%d' % (_base, _root['size'], _limit, len(_rows)))
             _lines.append('native const at=%#x size=%#x end=%#x last_at=%#x last_end=%#x' % (
                 _const_at, _const_size, _const_end, _last_at, _last_end))
-            for _r in _rows[:8]:
-                _lines.append('contact begin=%#x end=%#x len=%#x const_shares=%#x last_shares=%#x' % (
+            _lines.append('roots ' + ' '.join('%s=%#x' % (_k, _v['size']) for _k, _v in sorted(self.roots.items())))
+            _owned = []
+            for _name, _entry in self.cache.entries.items():
+                if _name == 'com.apple.kernel':
+                    continue
+                for _seg in Image(self.cache.data, _entry[1]).segments:
+                    if _seg['size'] and _seg['name'] != '__LINKEDIT':
+                        _owned.append((_seg['va'], _seg['va'] + _seg['size'], _name, _seg['name']))
+            _named = [o for o in _owned if o[0] < _limit and o[1] > _base]
+            _named.sort()
+            for _r in _named[:10]:
+                _lines.append('contact begin=%#x end=%#x len=%#x const_shares=%#x last_shares=%#x owner=%s seg=%s' % (
                     _r[0], _r[1], _r[1] - _r[0],
                     max(0, min(_const_end, _r[1]) - max(_const_at, _r[0])),
-                    max(0, min(_last_end, _r[1]) - max(_last_at, _r[0]))))
+                    max(0, min(_last_end, _r[1]) - max(_last_at, _r[0])), _r[2], _r[3]))
+            if self.retained_code:
+                _rc = self.retained_code[0]
+                _lines.append('first_retained_code begin=%#x owner=%s' % (_rc[0], _rc[2]))
             if _rows:
                 _stop = max(_base, _rows[0][0]) if _rows[0][0] > _base else _rows[0][1]
                 _lines.append('free_run=%#x const_excess=%#x last_excess=%#x' % (
@@ -125,25 +138,6 @@ def patch(path: Path, body: str) -> str:
     return 'patched'
 
 
-def main():
-    tree = Path(sys.argv[1] if len(sys.argv) > 1 else '.').resolve()
-    found = candidates(tree)
-    if not found:
-        raise SystemExit(f'diag-prelink-budget: no fileset_layout.py above {tree}')
-    paths = report_paths(tree)
-    body = TEMPLATE.replace('__DIAG_PATHS__', repr(paths))
-    print(f'diag-prelink-budget: report paths {paths}', flush=True)
-    for path in found:
-        print(f'diag-prelink-budget: {path}: {patch(path, body)}', flush=True)
-    for target in map(Path, paths):
-        target.parent.mkdir(parents=True, exist_ok=True)
-    print('diag-prelink-budget: measuring archive __DATA_CONST footprints', flush=True)
-    exec(compile(MEASURE, 'const-by-object', 'exec'), {'__DIAG_PATHS__': paths})
-
-
-if __name__ == '__main__':
-    main()
-
 MEASURE = r"""
 import subprocess, sys, pathlib
 ARCHIVES = [
@@ -193,3 +187,23 @@ for target in __DIAG_PATHS__:
     except Exception as error:
         print('const-by-object write failed: %r' % (error,), file=sys.stderr, flush=True)
 """
+
+
+def main():
+    tree = Path(sys.argv[1] if len(sys.argv) > 1 else '.').resolve()
+    found = candidates(tree)
+    if not found:
+        raise SystemExit(f'diag-prelink-budget: no fileset_layout.py above {tree}')
+    paths = report_paths(tree)
+    body = TEMPLATE.replace('__DIAG_PATHS__', repr(paths))
+    print(f'diag-prelink-budget: report paths {paths}', flush=True)
+    for path in found:
+        print(f'diag-prelink-budget: {path}: {patch(path, body)}', flush=True)
+    for target in map(Path, paths):
+        target.parent.mkdir(parents=True, exist_ok=True)
+    print('diag-prelink-budget: measuring archive __DATA_CONST footprints', flush=True)
+    exec(compile(MEASURE, 'const-by-object', 'exec'), {'__DIAG_PATHS__': paths})
+
+
+if __name__ == '__main__':
+    main()
