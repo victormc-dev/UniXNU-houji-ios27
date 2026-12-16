@@ -9,14 +9,11 @@ CONFIG_XNU_KERNEL_CHAINED_FIXUPS=y
 # The board bring-up (package/gpu, GPU stage 2) is force-loaded beside the driver: the probe entry points are only
 # reachable through the display probe's call site, and -force_load keeps them in the kernel image.
 #
-# The prelink step fits the native __DATA_CONST at the start of the kernelcache root, ahead of the first retained
-# kext segment, and 24A446 (ci-49829000833 data-const-budget.log) leaves 0x123578 bytes there while the native
-# const plus __LASTDATA_CONST asks for 0x128000: the segment has to lose 0x4a88 bytes. The DTrace probe
-# descriptors that the xnu probe macros emit into __DATA_CONST,__sdt and __DATA_CONST,__sdt_cstring occupy
-# 0x147e9 bytes of that segment and no GPU bring-up path reads them, so the link renames both sections into
-# __DATA (write/read data, not the const window). That shrinks the native const by 0x147e9, three times the
-# deficit, and leaves every other byte of the image untouched.
-CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/sheng-source-storage/libShengSourceStorage.a -Wl,-force_load,{tree}/build/houji-gpu/libHoujiGpu.a -Wl,-rename_section,__DATA_CONST,__sdt,__DATA,__sdt -Wl,-rename_section,__DATA_CONST,__sdt_cstring,__DATA,__sdt_cstring"
+# The native __DATA_CONST does not fit the 24A446 layout (ci-49829000833 data-const-budget.log: 0x123578 bytes free
+# at the kernelcache root, 0x128000 asked for), and ci-49905627046 showed __DATA has no room for the 0x147e9 bytes of
+# DTrace probe descriptors either, so scripts/drop-sdt-descriptors.py removes them from the work tree instead: the link
+# needs no extra flags here.
+CONFIG_XNU_EXTRA_LD_ARCHIVES="-Wl,-force_load,{tree}/build/sheng-source-storage/libShengSourceStorage.a -Wl,-force_load,{tree}/build/houji-gpu/libHoujiGpu.a"
 CONFIG_XNU_SOURCE_STORAGE_TABLES="userdata"
 CONFIG_XNU_SOURCE_STORAGE=y
 CONFIG_XNU_OWNER_ROOT_AUDIT=y

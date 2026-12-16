@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Instrument the fileset layout with a __DATA_CONST budget report (build-time only).
+"""Instrument the fileset layout with a segment budget report (build-time only).
 
 `emit_prelink.py` aborts with "Native __DATA_CONST overlaps a retained segment"
 and reports no sizes, so the amount to reclaim is unknown. This script edits the
@@ -33,17 +33,6 @@ TEMPLATE = """        self.size = self.cursor
         try:
             import sys as _sys, pathlib as _pathlib
             _lines = []
-            _root = self.roots['__DATA_CONST']
-            _base, _limit = _root['va'], _root['va'] + _root['size']
-            _rows = sorted(r for r in self.occupied if r[0] < _limit and r[1] > _base)
-            _const_at = self.placements['__DATA_CONST']
-            _const_size = self.segment('__DATA_CONST')['size']
-            _const_end = _const_at + _const_size
-            _last_at = self.placements['__LASTDATA_CONST']
-            _last_end = _last_at + self.span('__LASTDATA_CONST')
-            _lines.append('root begin=%#x size=%#x end=%#x rows=%d' % (_base, _root['size'], _limit, len(_rows)))
-            _lines.append('native const at=%#x size=%#x end=%#x last_at=%#x last_end=%#x' % (
-                _const_at, _const_size, _const_end, _last_at, _last_end))
             _lines.append('roots ' + ' '.join('%s=%#x' % (_k, _v['size']) for _k, _v in sorted(self.roots.items())))
             _owned = []
             for _name, _entry in self.cache.entries.items():
@@ -52,34 +41,52 @@ TEMPLATE = """        self.size = self.cursor
                 for _seg in Image(self.cache.data, _entry[1]).segments:
                     if _seg['size'] and _seg['name'] != '__LINKEDIT':
                         _owned.append((_seg['va'], _seg['va'] + _seg['size'], _name, _seg['name']))
-            _named = [o for o in _owned if o[0] < _limit and o[1] > _base]
-            _named.sort()
-            for _r in _named[:10]:
-                _lines.append('contact begin=%#x end=%#x len=%#x const_shares=%#x last_shares=%#x owner=%s seg=%s' % (
-                    _r[0], _r[1], _r[1] - _r[0],
-                    max(0, min(_const_end, _r[1]) - max(_const_at, _r[0])),
-                    max(0, min(_last_end, _r[1]) - max(_last_at, _r[0])), _r[2], _r[3]))
-            if self.retained_code:
-                _rc = self.retained_code[0]
-                _lines.append('first_retained_code begin=%#x owner=%s' % (_rc[0], _rc[2]))
-            if _rows:
-                _stop = max(_base, _rows[0][0]) if _rows[0][0] > _base else _rows[0][1]
-                _lines.append('free_run=%#x const_excess=%#x last_excess=%#x' % (
-                    _stop - _base, _const_end - _stop, _last_end - _stop))
-            _cursor, _holes = _base, []
-            for _b, _e in _rows:
-                if _b > _cursor:
-                    _holes.append((_cursor, _b))
-                _cursor = max(_cursor, _e)
-            if _cursor < _limit:
-                _holes.append((_cursor, _limit))
-            _holes.sort(key=lambda h: h[0] - h[1])
-            for _h in _holes[:3]:
-                _lines.append('hole begin=%#x end=%#x bytes=%#x' % (_h[0], _h[1], _h[1] - _h[0]))
+            _owned.sort()
+            _kept = [r for r in _owned if closure is None or r[2] in closure]
+            for _segname in ('__DATA', '__DATA_CONST'):
+                _root = self.roots[_segname]
+                _base, _limit = _root['va'], _root['va'] + _root['size']
+                _at = self.placements.get(_segname)
+                _size = self.segment(_segname)['size'] if _at is not None else 0
+                _end = _at + _size if _at is not None else 0
+                _span = []
+                if _segname == '__DATA_CONST':
+                    _last_at = self.placements['__LASTDATA_CONST']
+                    _span.append(('__LASTDATA_CONST', _last_at, _last_at + self.span('__LASTDATA_CONST')))
+                _rows = [r for r in _kept if r[0] < _limit and r[1] > _base]
+                if _at is None:
+                    _lines.append('%s root begin=%#x size=%#x end=%#x not-placed rows=%d' % (
+                        _segname, _base, _root['size'], _limit, len(_rows)))
+                else:
+                    _lines.append('%s root begin=%#x size=%#x end=%#x at=%#x size=%#x end=%#x rows=%d' % (
+                        _segname, _base, _root['size'], _limit, _at, _size, _end, len(_rows)))
+                for _r in _rows[:6]:
+                    _lines.append('  %s contact begin=%#x end=%#x len=%#x owner=%s seg=%s shares=%#x' % (
+                        _segname, _r[0], _r[1], _r[1] - _r[0], _r[2], _r[3],
+                        max(0, min(_end, _r[1]) - max(_at, _r[0])) if _at is not None else 0))
+                _stop = _limit
+                if _rows:
+                    _first = _rows[0]
+                    _stop = _first[0] if _first[0] > _base else _first[1]
+                if _at is not None:
+                    _lines.append('  %s free_run=%#x native_excess=%#x' % (_segname, _stop - _base, _end - _stop))
+                for _xn, _xa, _xe in _span:
+                    _lines.append('  %s at=%#x end=%#x excess=%#x' % (_xn, _xa, _xe, _xe - _stop))
+                _cursor, _holes = _base, []
+                for _r in _rows:
+                    if _r[0] > _cursor:
+                        _holes.append((_cursor, _r[0]))
+                    _cursor = max(_cursor, _r[1])
+                if _cursor < _limit:
+                    _holes.append((_cursor, _limit))
+                _holes.sort(key=lambda h: h[0] - h[1])
+                for _h in _holes[:3]:
+                    _lines.append('  %s hole begin=%#x end=%#x bytes=%#x' % (
+                        _segname, _h[0], _h[1], _h[1] - _h[0]))
             _sects = sorted((s for s in getattr(self.native, 'sections', [])
                              if s.get('segment') == '__DATA_CONST' and s.get('size')),
                             key=lambda s: -s['size'])
-            for _s in _sects[:8]:
+            for _s in _sects[:10]:
                 _lines.append('section %-24s size=%#x' % (_s.get('name'), _s['size']))
             for _line in _lines:
                 print('DIAG ' + _line, file=_sys.stderr, flush=True)

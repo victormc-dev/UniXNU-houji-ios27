@@ -54,6 +54,14 @@ archives = [
   # Adreno component), the component's archive is built, and build-adreno740-kits.py produces the
   # build/adreno740/libAdreno740.a that CONFIG_XNU_NATIVE_ADRENO force-loads into the kernel.
   "build-houji-gpu-headers.py",
+  # Kernel const budget (2026-12-16): 24A446 gives the native __DATA_CONST 0x123578 bytes at the kernelcache
+  # root and the segment (with __LASTDATA_CONST) asks for 0x128000. The board's archives add nothing to it
+  # (const-by-object.log: every archive reports __DATA_CONST = 0), and moving the DTrace descriptors into
+  # __DATA overflowed __DATA instead (ci-49905627046). drop-sdt-descriptors.py so turns DTRACE_LABEL into
+  # nothing for the kernel build in the work tree: the probe sites keep their nop, __sdt/__sdt_cstring are
+  # never emitted, and the native const drops 0x147e9 bytes in place without growing any segment. It runs
+  # here because the tree reaches the XNU pass after these steps.
+  "drop-sdt-descriptors.py",
   "prepare-houji-gmu.py",
   "prepare-houji-gmu-votes.py",
   "component:Adreno740",
