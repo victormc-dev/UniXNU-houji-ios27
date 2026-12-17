@@ -14,6 +14,17 @@ os_profile = "ios-27.0.1-24A446"
 # GPU stage 1 (Adreno 750 / SM8650): the parameterised Adreno740 kernel driver, fed the houji chip id,
 # GMU windows, OPPs and firmware from scripts/prepare-houji-gmu*.py. AdrenoMetal (Metal frontend) and the
 # user client come with the addon stage, not this one.
+#
+# The driver is vendored at drivers/Adreno740 (submodule) instead of the framework's pinned revision. The
+# pin was 6fa7bae (2026-11-03); this tree carries UniXNU/Adreno740 5c79c4f (2026-12-16), 78 commits later,
+# because those commits are the submit/fence/stall work this board needs: "wake fence waiters from the
+# completion pass", "look at the ring switch after every pause of a wait", "reschedule priority work and
+# track global fence progress", "keep the CP state of a ring switch that never finished", "enforce per-ring
+# retire order ... bounded WaitFence", "Batch physical cache maintenance spans and fallback fence
+# retirements", "retry transient SMMU StateMismatch in observe*() under ttbr0_switched". A device module
+# outranks the framework pin (components.py: device 4 < git 7), so the vendored copy is what compiles.
+# scripts/build-adreno740-kits.py copies it to build/adreno740/src and applies patches/drivers/Adreno740
+# there; the SQE-size patch still matches 5c79c4f (GpuSqeBytes=0x13000 is unchanged upstream).
 include = ["ArmDTPlatform", "ArmCpu", "XnuPrelink", "DarwinBoot", "ShengUfs", "RamBlock", "GopFramebuffer", "AppleKeyStoreState", "Adreno740"]
 
 # The iOS root image (SHNGROOT manifest, OS and SystemOS windows, OS.vroot/SystemOS.vroot tables) is flashed over the whole
