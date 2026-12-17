@@ -18,6 +18,8 @@ hardware is touched: this only proves the port compiles and links.
 """
 import hashlib
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,10 +45,26 @@ EXCLUDED_DRIVER_SOURCES = ('NativeAdrenoClient.cpp', 'NativeAdrenoService.cpp', 
 # NativeAdrenoPublish.cpp is the Metal payload's descriptor/view layer (AdrenoMetal, build stage payload), not a
 # kernel archive object: it weak-imports iokit_physical_descriptor_close_notify, which xnu's kernel link does not
 # resolve, so force-loading it into libAdreno740.a turned into 'Undefined symbols' at link time (CI 49504882577).
-# The driver is compiled from a patched copy: patches/drivers/Adreno740 carries the A750 differences the pinned
-# Adreno740 revision does not have yet (the SQE buffer size; see the patch header). The copy keeps the component's
-# own drag of drivers/Adreno740 untouched.
-DRIVER_PATCHES = ROOT / 'patches' / 'drivers' / 'Adreno740'
+# The driver is compiled from a patched copy: patches/drivers/Adreno740 carries the A750 differences upstream does
+# not have (the SQE buffer size; see the patch header). The copy keeps the component's own checkout untouched.
+# The tree links only patch *components* under tree/patches (<name>), so patches/drivers/<name> exists only in the
+# device repository: search up from the tree for it instead of assuming tree/patches/drivers (the first version of
+# this script did, found nothing, and silently compiled the unpatched driver for every run up to 49935018411).
+DRIVER_PATCHES_PATH = ('patches', 'drivers', 'Adreno740')
+
+
+def driver_patches():
+    """The board's driver-patch directory: $ADRENO740_PATCHES, then the tree, then every parent of it."""
+    searched = []
+    override = os.environ.get('ADRENO740_PATCHES')
+    if override:
+        searched.append(Path(override))
+    searched.append(ROOT.joinpath(*DRIVER_PATCHES_PATH))
+    searched += [parent.joinpath(*DRIVER_PATCHES_PATH) for parent in ROOT.parents]
+    for candidate in searched:
+        if candidate.is_dir():
+            return candidate
+    raise SystemExit('no driver patch directory; looked in: ' + ', '.join(str(path) for path in searched))
 REQUIRED_SYMBOLS = ('_ShengGmuColdStart', '_ShengGmuBuildStartup', '_ShengGmuCommandDbInputs',
                     '_AdrenoFirmwarePlanGmu', '_ArmSmmu4KAttachStreams', '_ArmSmmu4KBindMmio',
                     '_AdrenoPM4Type7', '_NativeAdrenoGmuContextBringup')
@@ -84,20 +102,33 @@ def patched_driver(source_root):
     """Copy drivers/Adreno740 to build/adreno740/src and apply this board's patches there."""
     if not source_root.is_dir() or not any(source_root.glob('NativeAdreno*.cpp')):
         raise SystemExit(f'{source_root} is empty: the Adreno740 component has not been checked out')
+    patches = sorted(driver_patches().glob('*.patch'))
+    if not patches:
+        raise SystemExit(f'{driver_patches()} carries no .patch: the A750 driver differences are missing')
     copy = OUT / 'src'
     if copy.is_dir():
         shutil.rmtree(copy)
     shutil.copytree(source_root, copy)
     applied = []
-    for patch in sorted(DRIVER_PATCHES.glob('*.patch')) if DRIVER_PATCHES.is_dir() else []:
+    for patch in patches:
         result = subprocess.run(['patch', '-p1', '--forward', '--quiet', '-d', str(copy), '-i', str(patch)],
                                 capture_output=True, text=True)
         if result.returncode:
             raise SystemExit(f'{patch.name} does not apply to the Adreno740 copy:\n{result.stdout}{result.stderr}')
         applied.append(patch.name)
-    if applied:
-        print('driver patches applied: ' + ', '.join(applied))
+    print('driver patches applied: ' + ', '.join(applied))
     return copy
+
+
+def sqe_buffer_bytes(source_root):
+    """GpuSqeBytes from the (patched) driver header: the buffer the CP microcode is copied into."""
+    header = source_root / 'NativeAdrenoGpuContext.h'
+    if not header.is_file():
+        raise SystemExit(f'{header} missing: the Adreno740 checkout has no GPU context header')
+    found = re.search(r'GpuSqeBytes\s*=\s*(0x[0-9a-fA-F]+)', header.read_text())
+    if not found:
+        raise SystemExit(f'{header} has no GpuSqeBytes constant')
+    return int(found.group(1), 16)
 
 
 def defined_symbols(archive):
@@ -123,6 +154,7 @@ def main():
     platform = kits / 'Sm8550Platform'
     package = kits / 'sheng'
     source_root = patched_driver(ROOT / 'drivers' / 'Adreno740')
+    sqe_bytes = sqe_buffer_bytes(source_root)
     if not (platform / 'ShengGmu.c').is_file():
         raise SystemExit(f'{platform / "ShengGmu.c"} missing: the sm8550 SoC feed supplies it')
     if not (package / 'ShengGmuVotes.c').is_file():
@@ -170,6 +202,9 @@ def main():
         if path is None:
             raise SystemExit(f'firmware {key} missing from {directory}; run scripts/fetch-houji-adreno-inputs.py')
         blob = path.read_bytes()
+        if key == 'qcom/gen70900_sqe.fw' and len(blob) > sqe_bytes:
+            raise SystemExit(f'{key} is {len(blob)} bytes but the driver sizes its SQE buffer at {sqe_bytes} '
+                             '(GpuSqeBytes): the A750 patch did not reach the compiled source')
         expected = pins['firmware']['files'][key]
         if len(blob) != expected['bytes'] or hashlib.sha256(blob).hexdigest() != expected['sha256']:
             raise SystemExit(f'firmware {key} does not match its pin')
@@ -207,11 +242,12 @@ def main():
                          '\nnm output starts:\n' + '\n'.join(dump.splitlines()[:40]))
     (OUT / 'build-report.json').write_text(json.dumps({
         'chip_id': hex(CHIP_ID), 'objects': [path.name for path in objects],
+        'gpu_sqe_bytes': sqe_bytes, 'driver_patches': [path.name for path in driver_patches().glob('*.patch')],
         'firmware': [dict(key=key, bytes=size, sha256=digest) for key, size, digest in embedded],
         'archive_sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
         'source_sha256': {}, 'hardware_ready': False}, indent=2) + '\n')
     print(f'PASS: {len(objects)} objects archived with all eight required definitions, '
-          f'{len(embedded)} firmware images embedded')
+          f'{len(embedded)} firmware images embedded, SQE buffer {sqe_bytes} bytes')
 
 
 if __name__ == '__main__':
