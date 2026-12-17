@@ -41,7 +41,11 @@ CXX_RECIPE = ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPME
 # built (it would pull the whole IOKit user-client tree in). NativeAdrenoClient.cpp is the Metal-side transport
 # and NativeAdrenoAccelerator.cpp the Metal accelerator, both of which belong to the addon stage.
 EXCLUDED_DRIVER_SOURCES = ('NativeAdrenoClient.cpp', 'NativeAdrenoService.cpp', 'NativeAdrenoAccelerator.cpp',
-                         'NativeAdrenoPublish.cpp')
+                         'NativeAdrenoPublish.cpp',
+                         # Host test harnesses: each has its own main() and stubs calloc/assert/chrono for a
+                         # hostsim build. Upstream's kernel archive build never compiles them; globbing
+                         # NativeAdreno*.cpp picked up the two that match the prefix once upstream added them.
+                         'NativeGpuTraceTest.cpp', 'NativeGpuPerfCountersTest.cpp')
 # NativeAdrenoPublish.cpp is the Metal payload's descriptor/view layer (AdrenoMetal, build stage payload), not a
 # kernel archive object: it weak-imports iokit_physical_descriptor_close_notify, which xnu's kernel link does not
 # resolve, so force-loading it into libAdreno740.a turned into 'Undefined symbols' at link time (CI 49504882577).
